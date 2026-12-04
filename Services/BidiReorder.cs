@@ -5,11 +5,14 @@ using System.Text;
 namespace Scalpel.Services
 {
     /// <summary>
-    /// Minimal run-based bidi reorderer: converts a logical-order string to the visual
-    /// (left-to-right glyph) order PdfSharpCore's DrawString needs. Base direction is
-    /// RTL when any Hebrew is present. Not a complete UBA -- nested embeddings and
-    /// directional marks are approximated; covers Hebrew with embedded numbers / Latin
-    /// words / punctuation. Pure and defensive: never throws.
+    /// Bidi reorderer: converts a logical-order string to the visual (left-to-right glyph)
+    /// order PdfSharpCore's DrawString needs, and rebuilds a logical line from extracted words.
+    /// Implements the UAX #9 rules that matter for Hebrew/Arabic text with numbers, Latin words
+    /// and brackets (see <see cref="ToVisual"/>). Not a complete UBA: the paragraph direction is
+    /// always RTL when any RTL character is present (no P2/P3 first-strong detection), and
+    /// paired-bracket resolution (N0), the Arabic-letter/Arabic-number distinction (AL/AN),
+    /// nonspacing marks (L3), embeddings and directional marks are not handled.
+    /// Pure and defensive: never throws.
     /// </summary>
     public static class BidiReorder
     {
@@ -43,15 +46,30 @@ namespace Scalpel.Services
                 // so the run must be put back in its own order: "שלום hello world", not
                 // "שלום world hello". Only words with a strong LTR character (a Latin letter or a
                 // digit) form such a run; neutral words like "/" or "-" separate runs and keep
-                // their place in the RTL flow.
+                // their place in the RTL flow (reversed and bracket-mirrored, as ToVisual wrote them).
+                // A number that follows Hebrew (or starts the line) is its own level-2 run, so
+                // "שלום 12 34" is laid out as [34][12][שלום]: numbers only join a block once a word
+                // with a letter is in it (W7: digits after a Latin letter are Latin).
                 var desc = words.OrderByDescending(w => w.Left).Select(w => w.Text).ToList();
                 var output = new List<string>(desc.Count);
                 for (int i = 0; i < desc.Count;)
                 {
-                    if (!IsStrongLtr(desc[i])) { output.Add(ContainsRtl(desc[i]) ? ReverseChars(desc[i]) : desc[i]); i++; continue; }
+                    if (!IsStrongLtr(desc[i])) { output.Add(ReverseMirror(desc[i])); i++; continue; }
                     int j = i;
                     while (j < desc.Count && IsStrongLtr(desc[j])) j++;
-                    for (int k = j - 1; k >= i; k--) output.Add(desc[k]);
+                    // The stretch desc[i..j) read left to right (visual order), split into level-2
+                    // runs: a word with a letter opens a run that takes every word after it; a
+                    // number with no such run open is a run of its own. Runs are laid out in
+                    // reverse, so they are emitted last-to-first.
+                    var visual = new List<string>();
+                    for (int k = j - 1; k >= i; k--) visual.Add(desc[k]);
+                    var groups = new List<List<string>>();
+                    foreach (string w in visual)
+                    {
+                        if (groups.Count > 0 && HasLetter(groups[groups.Count - 1][0])) groups[groups.Count - 1].Add(w);
+                        else groups.Add(new List<string> { w });
+                    }
+                    for (int g = groups.Count - 1; g >= 0; g--) output.AddRange(groups[g]);
                     i = j;
                 }
                 return string.Join(" ", output);
@@ -67,10 +85,19 @@ namespace Scalpel.Services
             return false;
         }
 
-        private static string ReverseChars(string s)
+        private static bool HasLetter(string s)
+        {
+            foreach (char c in s) if (char.IsLetter(c)) return true;
+            return false;
+        }
+
+        /// <summary>Visual word -> logical word: reverse the characters and un-mirror brackets
+        /// (the inverse of what <see cref="ToVisual"/> does to a level-1 run).</summary>
+        private static string ReverseMirror(string s)
         {
             char[] a = s.ToCharArray();
             System.Array.Reverse(a);
+            for (int i = 0; i < a.Length; i++) a[i] = Mirror(a[i]);
             return new string(a);
         }
 

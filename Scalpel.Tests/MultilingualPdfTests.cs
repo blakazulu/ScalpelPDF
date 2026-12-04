@@ -102,6 +102,10 @@ namespace Scalpel.Tests
         [InlineData("שלום abc 123")]
         [InlineData("מחיר USD 50 כולל")]
         [InlineData("מחיר 50 כולל")]
+        [InlineData("(שלום)")]
+        [InlineData("שלום (שלום)")]
+        [InlineData("שלום 12 34")]
+        [InlineData("שלום 50%")]
         public void MixedHebrewDigitsLatin_ReadsBackInLogicalOrder(string logical)
         {
             // Burn through the save pipeline (ScriptRuns.ToVisual -> per-font segments, each drawn
