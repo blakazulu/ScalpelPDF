@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 
 namespace Scalpel.Services
@@ -78,6 +79,28 @@ namespace Scalpel.Services
                 if (File.Exists(Path.Combine(dir, $"{lang}.traineddata"))) return true;
             return false;
         }
+
+        /// <summary>Splits an OCR language setting such as <c>eng+heb</c> into its codes.</summary>
+        public static string[] SplitLanguages(string lang) =>
+            lang.Split(new[] { '+' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(l => l.Trim()).Where(l => l.Length > 0).ToArray();
+
+        /// <summary>The tessdata dir to pass to tesseract for all of <paramref name="codes"/>: the first
+        /// candidate holding every code, else the dir holding the first code, else <paramref name="fallback"/>.</summary>
+        public static string PickTessdataDir(IEnumerable<string> candidateDirs, IReadOnlyList<string> codes, string fallback)
+        {
+            var dirs = candidateDirs.ToList();
+            foreach (var d in dirs)
+                if (MissingLanguages(d, codes).Count == 0) return d;
+            foreach (var d in dirs)
+                if (codes.Count > 0 && File.Exists(Path.Combine(d, $"{codes[0]}.traineddata"))) return d;
+            return fallback;
+        }
+
+        /// <summary>Resolves the tessdata dir for a (possibly multi-code) setting using the real search chain.</summary>
+        public static string ResolveTessdataDirFor(IReadOnlyList<string> codes, bool best = false) =>
+            best ? DownloadTessdataDirBest
+                 : PickTessdataDir(TessdataDirs(), codes, DownloadTessdataDir);
 
         /// <summary>The language codes among <paramref name="langs"/> whose <c>&lt;code&gt;.traineddata</c>
         /// is absent from <paramref name="tessdataDir"/>.</summary>

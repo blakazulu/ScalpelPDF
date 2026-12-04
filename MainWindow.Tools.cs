@@ -785,29 +785,37 @@ namespace Scalpel
                     "OCR Engine Needed", MessageBoxButton.OK, MessageBoxImage.None);
                 return null;
             }
-            if (!OcrAssets.HasLanguage(lang, best))
+            var codes = OcrAssets.SplitLanguages(lang);
+            if (codes.Length == 0) codes = new[] { "eng" };
+            var absent = codes.Where(c => !OcrAssets.HasLanguage(c, best)).ToList();
+            if (absent.Count > 0)
             {
+                string names = string.Join(", ", absent);
                 if (ScalpelDialog.Show(this,
-                        $"Download the '{lang}' OCR language data{(best ? " (high quality)" : "")} once into %LOCALAPPDATA%\\Scalpel\\ocr?\n\nThis is a one-time local download; everything stays on your machine.",
+                        $"Download the '{names}' OCR language data{(best ? " (high quality)" : "")} once into %LOCALAPPDATA%\\Scalpel\\ocr?\n\nThis is a one-time local download; everything stays on your machine.",
                         "Download OCR Data", MessageBoxButton.OKCancel, MessageBoxImage.None) != MessageBoxResult.OK)
                     return null;
                 SetStatus("Downloading OCR language data…");
-                bool ok = await Task.Run(() => OcrAssets.DownloadLanguage(lang, best));
-                if (!ok)
+                var failed = new List<string>();
+                foreach (var c in absent)
                 {
-                    ScalpelDialog.Show(this, "Could not download the OCR language data. Check your connection and try again.",
-                        "Scalpel", MessageBoxButton.OK, MessageBoxImage.Error);
+                    string code = c;
+                    if (!await Task.Run(() => OcrAssets.DownloadLanguage(code, best))) failed.Add(code);
+                }
+                if (failed.Count > 0)
+                {
+                    ShowToast(string.Format(Loc("Str_Ocr_LangMissing"), string.Join(", ", failed)));
                     return null;
                 }
             }
-            string tessdata = OcrAssets.ResolveTessdataDir(lang, best);
-            var missing = OcrAssets.MissingLanguages(tessdata, lang.Split('+'));
+            string tessdata = OcrAssets.ResolveTessdataDirFor(codes, best);
+            var missing = OcrAssets.MissingLanguages(tessdata, codes);
             if (missing.Count > 0)
             {
                 ShowToast(string.Format(Loc("Str_Ocr_LangMissing"), string.Join(", ", missing)));
                 return null;
             }
-            return (exe, tessdata, lang);
+            return (exe, tessdata, string.Join("+", codes));
         }
 
         // Cancels the in-progress OCR run; null when none is running.

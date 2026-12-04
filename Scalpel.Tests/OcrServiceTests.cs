@@ -62,6 +62,46 @@ namespace Scalpel.Tests
             finally { try { Directory.Delete(dir, true); } catch { } }
         }
 
+        [Fact]
+        public void MissingLanguages_MultiCode_ReportsOnlyAbsent()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "scalpel_td_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                File.WriteAllText(Path.Combine(dir, "eng.traineddata"), "x");
+                Assert.Equal(new[] { "eng", "heb" }, OcrAssets.SplitLanguages("eng+heb"));
+                Assert.Equal(new[] { "heb" }, OcrAssets.MissingLanguages(dir, OcrAssets.SplitLanguages("eng+heb")));
+            }
+            finally { try { Directory.Delete(dir, true); } catch { } }
+        }
+
+        [Fact]
+        public void PickTessdataDir_CodeInBundledButNotUserDir_IsNotMissing()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "scalpel_td_" + Guid.NewGuid().ToString("N"));
+            string bundled = Path.Combine(root, "bundled"), user = Path.Combine(root, "user");
+            Directory.CreateDirectory(bundled); Directory.CreateDirectory(user);
+            try
+            {
+                File.WriteAllText(Path.Combine(bundled, "eng.traineddata"), "x");
+                var codes = OcrAssets.SplitLanguages("eng");
+                string dir = OcrAssets.PickTessdataDir(new[] { bundled, user }, codes, user);
+                Assert.Equal(bundled, dir);
+                Assert.Empty(OcrAssets.MissingLanguages(dir, codes));
+            }
+            finally { try { Directory.Delete(root, true); } catch { } }
+        }
+
+        [Fact]
+        public void BuildArguments_OmitsThresholding_ForOldEngines()
+        {
+            Assert.DoesNotContain("thresholding_method", TesseractCliOcrEngine.BuildArguments("a.png", "", "eng", false));
+            Assert.True(TesseractCliOcrEngine.IsVersionAtLeast53("tesseract v5.4.0.2024"));
+            Assert.False(TesseractCliOcrEngine.IsVersionAtLeast53("tesseract 5.0.1"));
+            Assert.False(TesseractCliOcrEngine.IsVersionAtLeast53("tesseract 4.1.1"));
+        }
+
         private sealed class FakeRasterizer : IPageRasterizer
         {
             private readonly int _pages;
