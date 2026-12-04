@@ -328,6 +328,7 @@
     <sys:String x:Key="Str_Tab_AlreadyOpen">{0} 已經開啟。</sys:String>
     <sys:String x:Key="Str_Tab_DeferredFailed">無法重新開啟 {0}。</sys:String>
     <sys:String x:Key="Str_Tab_Busy">請先完成或取消目前的作業，再切換文件。</sys:String>
+    <sys:String x:Key="Str_Ocr_LangMissing">缺少 OCR 語言資料：{0}。請下載，或在 OCR 設定中選擇其他語言。</sys:String>
     <sys:String x:Key="Str_Tab_OpenMany">要將這 {0} 個檔案以分頁開啟嗎？</sys:String>
     <sys:String x:Key="Str_Tab_Close">關閉</sys:String>
     <sys:String x:Key="Str_Tab_CloseOthers">關閉其他分頁</sys:String>

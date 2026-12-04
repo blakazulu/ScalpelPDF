@@ -326,6 +326,7 @@
     <sys:String x:Key="Str_Tab_AlreadyOpen">{0} כבר פתוח.</sys:String>
     <sys:String x:Key="Str_Tab_DeferredFailed">לא ניתן היה לפתוח מחדש את {0}.</sys:String>
     <sys:String x:Key="Str_Tab_Busy">יש לסיים או לבטל את הפעולה הנוכחית לפני מעבר בין מסמכים.</sys:String>
+    <sys:String x:Key="Str_Ocr_LangMissing">חסרים נתוני שפה ל-OCR: {0}. הורידו אותם או בחרו שפה אחרת בהגדרות OCR.</sys:String>
     <sys:String x:Key="Str_Tab_OpenMany">לפתוח {0} קבצים כלשוניות נפרדות?</sys:String>
     <sys:String x:Key="Str_Tab_Close">סגירה</sys:String>
     <sys:String x:Key="Str_Tab_CloseOthers">סגירת שאר הלשוניות</sys:String>

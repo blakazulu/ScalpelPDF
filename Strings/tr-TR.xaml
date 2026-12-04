@@ -326,6 +326,7 @@ Bu işlem uygulamayı %LocalAppData%\Scalpel konumuna kopyalar ve bir Başlat Me
     <sys:String x:Key="Str_Tab_AlreadyOpen">{0} zaten açık.</sys:String>
     <sys:String x:Key="Str_Tab_DeferredFailed">{0} yeniden açılamadı.</sys:String>
     <sys:String x:Key="Str_Tab_Busy">Belge değiştirmeden önce geçerli işlemi bitirin veya iptal edin.</sys:String>
+    <sys:String x:Key="Str_Ocr_LangMissing">OCR dil verisi eksik: {0}. İndirin veya OCR ayarlarından başka bir dil seçin.</sys:String>
     <sys:String x:Key="Str_Tab_OpenMany">{0} dosya ayrı sekmeler olarak açılsın mı?</sys:String>
     <sys:String x:Key="Str_Tab_Close">Kapat</sys:String>
     <sys:String x:Key="Str_Tab_CloseOthers">Diğer sekmeleri kapat</sys:String>

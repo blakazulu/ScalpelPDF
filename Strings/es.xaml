@@ -326,6 +326,7 @@ Puede desinstalarla en cualquier momento desde Agregar o quitar programas.</sys:
     <sys:String x:Key="Str_Tab_AlreadyOpen">{0} ya está abierto.</sys:String>
     <sys:String x:Key="Str_Tab_DeferredFailed">No se pudo volver a abrir {0}.</sys:String>
     <sys:String x:Key="Str_Tab_Busy">Termine o cancele la operación actual antes de cambiar de documento.</sys:String>
+    <sys:String x:Key="Str_Ocr_LangMissing">Faltan los datos de idioma de OCR: {0}. Descárguelos o elija otro idioma en la configuración de OCR.</sys:String>
     <sys:String x:Key="Str_Tab_OpenMany">¿Abrir {0} archivos como pestañas?</sys:String>
     <sys:String x:Key="Str_Tab_Close">Cerrar</sys:String>
     <sys:String x:Key="Str_Tab_CloseOthers">Cerrar las demás pestañas</sys:String>

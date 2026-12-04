@@ -56,7 +56,7 @@ namespace Scalpel.Services
             sb.Append('"').Append(imagePath).Append("\" stdout");
             if (!string.IsNullOrEmpty(tessdataDir))
                 sb.Append(" --tessdata-dir \"").Append(tessdataDir).Append('"');
-            sb.Append(" -l ").Append(lang).Append(" -c tessedit_create_tsv=1");
+            sb.Append(" -l ").Append(lang).Append(" -c tessedit_create_tsv=1 -c thresholding_method=2");
             return sb.ToString();
         }
 

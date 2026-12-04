@@ -79,6 +79,20 @@ namespace Scalpel.Services
             return false;
         }
 
+        /// <summary>The language codes among <paramref name="langs"/> whose <c>&lt;code&gt;.traineddata</c>
+        /// is absent from <paramref name="tessdataDir"/>.</summary>
+        public static IReadOnlyList<string> MissingLanguages(string tessdataDir, IEnumerable<string> langs)
+        {
+            var missing = new List<string>();
+            foreach (var l in langs)
+            {
+                if (string.IsNullOrWhiteSpace(l)) continue;
+                string code = l.Trim();
+                if (!File.Exists(Path.Combine(tessdataDir, $"{code}.traineddata"))) missing.Add(code);
+            }
+            return missing;
+        }
+
         /// <summary>
         /// Finds a usable <c>tesseract.exe</c>: bundled next to the app (installed build), placed in
         /// the per-user OCR dir, a standard install (Program Files), or one on PATH. Returns null if

@@ -326,6 +326,7 @@
     <sys:String x:Key="Str_Tab_AlreadyOpen">{0} ইতিমধ্যে খোলা আছে।</sys:String>
     <sys:String x:Key="Str_Tab_DeferredFailed">{0} আবার খোলা যায়নি।</sys:String>
     <sys:String x:Key="Str_Tab_Busy">নথি পরিবর্তন করার আগে বর্তমান কাজটি শেষ বা বাতিল করুন।</sys:String>
+    <sys:String x:Key="Str_Ocr_LangMissing">OCR ভাষার ডেটা নেই: {0}। এটি ডাউনলোড করুন বা OCR সেটিংসে অন্য ভাষা বেছে নিন।</sys:String>
     <sys:String x:Key="Str_Tab_OpenMany">{0}টি ফাইল পৃথক ট্যাব হিসেবে খুলবেন?</sys:String>
     <sys:String x:Key="Str_Tab_Close">বন্ধ করুন</sys:String>
     <sys:String x:Key="Str_Tab_CloseOthers">অন্য ট্যাবগুলি বন্ধ করুন</sys:String>

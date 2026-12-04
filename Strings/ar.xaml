@@ -326,6 +326,7 @@
     <sys:String x:Key="Str_Tab_AlreadyOpen">{0} مفتوح بالفعل.</sys:String>
     <sys:String x:Key="Str_Tab_DeferredFailed">تعذّر إعادة فتح {0}.</sys:String>
     <sys:String x:Key="Str_Tab_Busy">أنهِ العملية الحالية أو ألغِها قبل التبديل بين المستندات.</sys:String>
+    <sys:String x:Key="Str_Ocr_LangMissing">بيانات لغة OCR مفقودة: {0}. نزّلها أو اختر لغة أخرى من إعدادات OCR.</sys:String>
     <sys:String x:Key="Str_Tab_OpenMany">هل تريد فتح {0} ملفات كعلامات تبويب منفصلة؟</sys:String>
     <sys:String x:Key="Str_Tab_Close">إغلاق</sys:String>
     <sys:String x:Key="Str_Tab_CloseOthers">إغلاق علامات التبويب الأخرى</sys:String>

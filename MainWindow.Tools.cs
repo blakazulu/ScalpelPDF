@@ -800,7 +800,14 @@ namespace Scalpel
                     return null;
                 }
             }
-            return (exe, OcrAssets.ResolveTessdataDir(lang, best), lang);
+            string tessdata = OcrAssets.ResolveTessdataDir(lang, best);
+            var missing = OcrAssets.MissingLanguages(tessdata, lang.Split('+'));
+            if (missing.Count > 0)
+            {
+                ShowToast(string.Format(Loc("Str_Ocr_LangMissing"), string.Join(", ", missing)));
+                return null;
+            }
+            return (exe, tessdata, lang);
         }
 
         // Cancels the in-progress OCR run; null when none is running.

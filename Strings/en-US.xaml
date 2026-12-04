@@ -326,6 +326,7 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Tab_AlreadyOpen">{0} is already open.</sys:String>
     <sys:String x:Key="Str_Tab_DeferredFailed">Could not reopen {0}.</sys:String>
     <sys:String x:Key="Str_Tab_Busy">Finish or cancel the current operation before switching documents.</sys:String>
+    <sys:String x:Key="Str_Ocr_LangMissing">OCR language data missing: {0}. Download it or choose another language in OCR settings.</sys:String>
     <sys:String x:Key="Str_Tab_OpenMany">Open {0} files as tabs?</sys:String>
     <sys:String x:Key="Str_Tab_Close">Close</sys:String>
     <sys:String x:Key="Str_Tab_CloseOthers">Close other tabs</sys:String>

@@ -41,6 +41,27 @@ namespace Scalpel.Tests
             Assert.Contains("-c tessedit_create_tsv=1", args);
         }
 
+        [Fact]
+        public void BuildArguments_UsesLocalThresholding()
+        {
+            string args = TesseractCliOcrEngine.BuildArguments(@"C:\tmp\page.png", @"C:\data\tessdata", "eng");
+            Assert.Contains("-c thresholding_method=2", args);
+        }
+
+        [Fact]
+        public void MissingLanguages_ReportsAbsentOnly()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "scalpel_td_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                File.WriteAllText(Path.Combine(dir, "eng.traineddata"), "x");
+                var missing = OcrAssets.MissingLanguages(dir, new[] { "eng", "heb" });
+                Assert.Equal(new[] { "heb" }, missing);
+            }
+            finally { try { Directory.Delete(dir, true); } catch { } }
+        }
+
         private sealed class FakeRasterizer : IPageRasterizer
         {
             private readonly int _pages;

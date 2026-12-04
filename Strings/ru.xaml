@@ -326,6 +326,7 @@
     <sys:String x:Key="Str_Tab_AlreadyOpen">{0} уже открыт.</sys:String>
     <sys:String x:Key="Str_Tab_DeferredFailed">Не удалось повторно открыть {0}.</sys:String>
     <sys:String x:Key="Str_Tab_Busy">Завершите или отмените текущую операцию, прежде чем переключаться между документами.</sys:String>
+    <sys:String x:Key="Str_Ocr_LangMissing">Отсутствуют языковые данные OCR: {0}. Скачайте их или выберите другой язык в настройках OCR.</sys:String>
     <sys:String x:Key="Str_Tab_OpenMany">Открыть {0} файлов как отдельные вкладки?</sys:String>
     <sys:String x:Key="Str_Tab_Close">Закрыть</sys:String>
     <sys:String x:Key="Str_Tab_CloseOthers">Закрыть другие вкладки</sys:String>
