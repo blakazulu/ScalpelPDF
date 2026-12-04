@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using System.Threading;
 
@@ -111,15 +113,28 @@ namespace Scalpel.Services
             _thread.Start();
         }
 
+        /// <summary>
+        /// Access control for the launch pipe: only <paramref name="user"/> may connect (read and
+        /// write). No Everyone/Users/Network rule, so another Windows account on the same machine
+        /// (or another logon session of a different user) cannot inject launches.
+        /// </summary>
+        internal static PipeSecurity BuildPipeSecurity(SecurityIdentifier user)
+        {
+            var security = new PipeSecurity();
+            security.AddAccessRule(new PipeAccessRule(user, PipeAccessRights.ReadWrite, AccessControlType.Allow));
+            return security;
+        }
+
         private void ServeLoop(Action<string[]> onLaunch)
         {
             int myPid = Process.GetCurrentProcess().Id;
+            var pipeSecurity = BuildPipeSecurity(WindowsIdentity.GetCurrent().User!);
             while (!_disposed)
             {
                 try
                 {
                     using var pipe = new NamedPipeServerStream(PipeName, PipeDirection.InOut, 1,
-                        PipeTransmissionMode.Byte, PipeOptions.None);
+                        PipeTransmissionMode.Byte, PipeOptions.None, 0, 0, pipeSecurity);
                     pipe.WaitForConnection();
                     if (_disposed) return;
                     // Not `using`: the client hangs up right after sending, and a StreamWriter's

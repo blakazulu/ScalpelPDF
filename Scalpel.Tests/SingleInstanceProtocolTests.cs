@@ -1,4 +1,8 @@
 using System;
+using System.IO.Pipes;
+using System.Linq;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using Scalpel.Services;
 using Xunit;
 
@@ -72,6 +76,37 @@ namespace Scalpel.Tests
             var (files, _) = SingleInstanceProtocol.PickLaunchTargets(
                 [@"C:\a.pdf"], _ => throw new System.IO.IOException());
             Assert.Empty(files);
+        }
+
+        [Fact]
+        public void BuildPipeSecurity_GrantsOnlyCurrentUser()
+        {
+            var me = WindowsIdentity.GetCurrent().User!;
+            var security = SingleInstanceServer.BuildPipeSecurity(me);
+
+            var rules = security.GetAccessRules(true, true, typeof(SecurityIdentifier))
+                .Cast<PipeAccessRule>().ToList();
+
+            var rule = Assert.Single(rules);
+            Assert.Equal(AccessControlType.Allow, rule.AccessControlType);
+            Assert.Equal(me, rule.IdentityReference);
+        }
+
+        [Fact]
+        public void A_pipe_created_with_BuildPipeSecurity_still_accepts_the_same_user()
+        {
+            string name = "ScalpelPDF.Test." + Guid.NewGuid().ToString("N");
+            var security = SingleInstanceServer.BuildPipeSecurity(WindowsIdentity.GetCurrent().User!);
+
+            using var server = new NamedPipeServerStream(name, PipeDirection.InOut, 1,
+                PipeTransmissionMode.Byte, PipeOptions.None, 0, 0, security);
+            var accept = System.Threading.Tasks.Task.Run(() => server.WaitForConnection());
+
+            using var client = new NamedPipeClientStream(".", name, PipeDirection.InOut);
+            client.Connect(2000);
+
+            Assert.True(accept.Wait(2000));
+            Assert.True(server.IsConnected);
         }
     }
 }
