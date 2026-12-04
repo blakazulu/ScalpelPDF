@@ -9,6 +9,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this
 ### Added
 - `docs/KILLERPDF-UPSTREAM-1.9.8-ANALYSIS.md`: triage of upstream KillerPDF changes from 1.8.61 to 1.9.8 (engine replacement, redaction, protected files, OCR, tabs, Explorer), with Port, Verify, Idea and Skip verdicts.
 
+### Changed
+- Redaction box placement on rotated pages now goes through a tested helper (`Services/RedactionGeometry.cs`) that uses the page rotation explicitly (no behaviour change). Redacted pages were also checked: no annotations, form fields or document-info metadata survive.
+
 ### Fixed
 - OCR reads gray or low-contrast scans more reliably and tells you when a language pack is missing.
 - Deleting, moving or inserting pages no longer throws away unsaved annotations on the other pages; they now stay with the page they were drawn on (annotations on deleted pages go with them).
@@ -22,9 +25,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this
 ### Security
 - The single-instance channel only accepts the current Windows user.
 - The update prompt only opens download links on Scalpel's own site, the Microsoft Store, or GitHub; any other link falls back to the Scalpel website.
-
-### Changed
-- Redaction box placement on rotated pages now goes through a tested helper (`Services/RedactionGeometry.cs`) that uses the page rotation explicitly (no behaviour change). Redacted pages were also checked: no annotations, form fields or document-info metadata survive.
 
 ## 2.1.0 - 2026-07-01
 

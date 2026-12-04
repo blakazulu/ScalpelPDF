@@ -173,3 +173,31 @@ These depend on `KillerPDF.Engine` and have no Scalpel equivalent to fix:
 1. Work the **Port** items first: the Hebrew save order (3.3), then the Verify items in redaction (3.1) and protected files (3.2), since those are security-relevant.
 2. Each Verify item needs a reproduction in a test or the E2E harness before it is marked as a bug. Ask before running the E2E suite (see memory).
 3. Ideas go to the user for a decision. Nothing in section 3.9 should be started without one.
+
+---
+
+## 5. Outcome of the 2026-12 fix round
+
+All Verify and Port items above were checked. Results (task numbers refer to the fix program):
+
+| Item | Outcome |
+|---|---|
+| 3.1 redaction on rotated pages, redacted pages drop annotations, widgets and Info metadata | **Not affected** (task 2). Already correct; now covered by `RedactionGeometry` and redaction tests. |
+| 3.1 Rasterize Region | **Not affected.** Scalpel has no such feature; Flatten and Compress output image-only pages. |
+| 3.2 owner permissions, owner-password unlock, security round | **Fixed** (task 3): print, modify, extract, annotate and fill-forms limits are enforced; the owner password unlocks per tab; every write-out of a restricted PDF needs it; merge checks restricted inputs; unreadable security fails closed. Single-instance pipe restricted to the current user: **Fixed** (task 4). |
+| 3.3 page delete keeps annotations | **Fixed** (task 1): delete, move, insert and drag-reorder keep unsaved annotations. |
+| 3.3 edits kept through saves and exports | **Fixed** (task 6): Extract Pages includes unsaved annotations; Save As was already fine. |
+| 3.3 Hebrew order | **Fixed** (task 8): real bug in `BidiReorder`, rewritten per UAX #9; read-back for editing fixed. |
+| 3.4 local thresholding, language-pack check | **Fixed** (task 10). Low-resolution-background and near-source-resolution rows: **Not checked**. |
+| 3.5 temp copies (#495) | **Fixed** (task 7): superseded temp working copies are deleted during the session. |
+| 3.5 closing inactive tabs | **Not affected.** `CloseSession` leaves the active session untouched. |
+| 3.5 restored tab whose file moved | **Fixed** (task 11): closes with one message. |
+| 3.6 update links | **Fixed** (task 5): only trusted https hosts are opened. |
+| 3.7 Esc and Enter, safe-default prompts | **Fixed** (task 9): Enter on a save prompt saves, destructive prompts default to No, dialog buttons are localized. |
+| 3.7 MSIX theme crash | **Not affected.** Pack URIs and try/catch-wrapped registry access. |
+| Explorer multi-select (#513), zip temp cleanup, installer retry, drag of a deferred tab, session restore of moved files at launch | **Open (not in this round).** |
+
+Open follow-ups:
+
+- Merge and link removal still drop unsaved annotations (found in the task 1 review).
+- Restricted fillable forms cannot be saved without the owner password until a protection-preserving save exists. A file with separate user and owner passwords cannot be opened with only the user password (pre-existing bug, not fixed).
