@@ -96,10 +96,12 @@ namespace Scalpel
             s.SearchPages.Clear();
             s.SearchCursor = -1;
             s.OpenedProtected = false;
-            // New content starts unrestricted; OpenFile sets the file's own permissions once the
-            // open succeeds, and AdoptTransformedFile carries a document's over to its tool output.
-            s.Permissions = Scalpel.Services.PdfPermissionSet.All;
-            s.PermissionSource = null;
+            // New content starts unrestricted - unless OpenFile is opening a file whose permissions
+            // it already read (PendingPermissions), which must be in place before the UI is bound
+            // and the first page rendered. AdoptTransformedFile carries a document's own over to
+            // its tool output.
+            s.Permissions = s.PendingPermissions ?? Scalpel.Services.PdfPermissionSet.All;
+            s.PermissionSource = s.PendingPermissions is null ? null : s.PendingPermissionSource;
             s.IsDirty = false;
             // A deferred (startup-restored, not-yet-loaded) tab stops being deferred the moment it
             // actually gets content, successful or not - ForgetPaths clears it on the failure path.

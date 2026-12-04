@@ -78,15 +78,38 @@ namespace Scalpel
             // chain below decrypts or strips it into an unprotected working copy (whose own /P
             // would read as "everything allowed"). They are enforced by the UI gates from here on.
             var permissions = Scalpel.Services.PdfPermissions.Read(srcPath);
-            OpenFileChain(path, srcPath, ref permissions);
+            // The owner password is later checked against a private copy of the original, so moving,
+            // deleting or replacing the user's file while the tab is open cannot break the unlock.
+            string permissionSource = srcPath;
+            if (permissions != Scalpel.Services.PdfPermissionSet.All)
+            {
+                try
+                {
+                    var copy = App.MakeTempFile("permsrc", _s.Id);
+                    File.Copy(srcPath, copy, overwrite: true);
+                    permissionSource = copy;
+                }
+                catch { permissionSource = srcPath; }
+            }
+
+            // Installed by ResetSessionContent inside the chain, so the first bind/render (and the
+            // form-field overlays it builds) already sees the restrictions.
+            _s.PendingPermissions = permissions;
+            _s.PendingPermissionSource = permissionSource;
+            try { OpenFileChain(path, srcPath, ref permissions); }
+            finally
+            {
+                _s.PendingPermissions = null;
+                _s.PendingPermissionSource = null;
+            }
             if (_doc is null) return;   // the open failed; ReportOpenFailure already said so
 
             _s.Permissions = permissions;
-            _s.PermissionSource = srcPath;
+            _s.PermissionSource = permissionSource;
             if (permissions != Scalpel.Services.PdfPermissionSet.All)
                 Scalpel.Services.Logger.Info("File", "open.restricted", "Document has owner restrictions",
                     new { path, allowed = permissions.ToString() });
-            ApplyPermissionUi();
+            ApplyPermissionUi(refreshForms: true);   // backstop: rebuild any overlay drawn before this point
         }
 
         /// <summary>
@@ -178,17 +201,21 @@ namespace Scalpel
                     _doc.Close();
                     _doc = PdfReader.Open(tempDec, PdfDocumentOpenMode.Modify);
                     _currentFile = tempDec;
+                    // PdfSharpCore only grants a Modify open to the OWNER password (the user
+                    // password alone throws "owner password is required"), so getting here
+                    // normally means the author's password was typed: no restrictions apply.
+                    // Decided before FinishOpenFile so the first bind already sees it.
+                    if (permissions != Scalpel.Services.PdfPermissionSet.All
+                        && Scalpel.Services.PdfPermissions.TryUnlock(srcPath, pw))
+                    {
+                        permissions = Scalpel.Services.PdfPermissionSet.All;
+                        _s.PendingPermissions = permissions;
+                    }
                     FinishOpenFile(path, tempDec);
                     // Scalpel decrypts to a working copy at open time, so every later save writes
                     // an unprotected PDF. Remember that so the user can be told, and so "Remove
                     // password" can present it as a deliberate action.
                     _openedProtected = true;
-                    // PdfSharpCore only grants a Modify open to the OWNER password (the user
-                    // password alone throws "owner password is required"), so getting here
-                    // normally means the author's password was typed: no restrictions apply.
-                    if (permissions != Scalpel.Services.PdfPermissionSet.All
-                        && Scalpel.Services.PdfPermissions.TryUnlock(srcPath, pw))
-                        permissions = Scalpel.Services.PdfPermissionSet.All;
                 }
                 catch (Exception ex2)
                 {

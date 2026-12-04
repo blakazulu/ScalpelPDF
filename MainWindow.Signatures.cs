@@ -116,6 +116,7 @@ namespace Scalpel
                         // Re-assert the Signature tool so placement works even if the tool was
                         // reset to Select while the dropdown was reshown (e.g. after Create/Import).
                         if (_currentTool != EditTool.Signature) SetTool(EditTool.Signature);
+                        if (_currentTool != EditTool.Signature) { HideSignaturePopup(); return; }   // refused (owner permissions)
                         _pendingSignature = sigCopy;
                         HideSignaturePopup();
                         _annotationCanvas.Cursor = Cursors.Cross;

@@ -50,6 +50,12 @@ namespace Scalpel
             /// local copy for a network path): the owner password is checked against it.</summary>
             public string? PermissionSource;
 
+            /// <summary>Set by OpenFile for the duration of the open chain only: the permissions
+            /// (and their source) that ResetSessionContent installs instead of All, so the very first
+            /// render (form fields included) already sees the document's restrictions.</summary>
+            public Scalpel.Services.PdfPermissionSet? PendingPermissions;
+            public string? PendingPermissionSource;
+
             /// <summary>True when the open document has fillable form fields. The viewer draws those
             /// as live controls, so the page raster must NOT also bake them in or the two show through
             /// each other as ghost text.</summary>

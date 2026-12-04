@@ -247,6 +247,50 @@ namespace Scalpel.Tests
             Assert.Equal(expected, PdfPermissions.FromP(p, revision));
         }
 
+        [Theory]
+        [InlineData(PdfPermissionSet.All, PdfPermissionSet.Print, true)]
+        [InlineData(PdfPermissionSet.Print, PdfPermissionSet.Print, true)]
+        [InlineData(PdfPermissionSet.Print, PdfPermissionSet.Modify, false)]
+        [InlineData(PdfPermissionSet.Annotate, PdfPermissionSet.Annotate | PdfPermissionSet.Modify, true)]
+        [InlineData(PdfPermissionSet.None, PdfPermissionSet.Annotate | PdfPermissionSet.Modify, false)]
+        [InlineData(PdfPermissionSet.None, PdfPermissionSet.None, true)]   // nothing needed
+        public void IsAllowed_AnyOfSemantics(PdfPermissionSet granted, PdfPermissionSet anyOf, bool expected)
+        {
+            Assert.Equal(expected, PdfPermissions.IsAllowed(granted, anyOf));
+        }
+
+        [Theory]
+        [InlineData(PdfPermissionSet.All, false)]
+        [InlineData(PdfPermissionSet.All & ~PdfPermissionSet.Print, true)]       // Modify allowed, still restricted
+        [InlineData(PdfPermissionSet.All & ~PdfPermissionSet.Modify, true)]
+        [InlineData(PdfPermissionSet.Extract, true)]
+        [InlineData(PdfPermissionSet.None, true)]
+        public void WriteOutNeedsUnlock_AnyRestriction(PdfPermissionSet granted, bool expected)
+        {
+            // Scalpel writes unprotected PDFs, so writing out a document that has ANY restriction
+            // would drop them all: only an owner unlock may do that.
+            Assert.Equal(expected, PdfPermissions.WriteOutNeedsUnlock(granted));
+        }
+
+        [Fact]
+        public void Import_OwnerRestrictedFile_OpensWithoutPassword()
+        {
+            // Why Merge must check each incoming file itself: PdfSharpCore only demands the owner
+            // password for Modify, so an Import open (what Merge uses) gets the pages of a
+            // restricted file with no password at all.
+            string path = Protected(new EncryptionOptions
+            {
+                UserPassword = "", OwnerPassword = "owner", AllowModify = false, AllowCopy = false,
+            });
+            try
+            {
+                using var doc = PdfSharpCore.Pdf.IO.PdfReader.Open(path, PdfSharpCore.Pdf.IO.PdfDocumentOpenMode.Import);
+                Assert.Equal(1, doc.PageCount);
+                Assert.True(PdfPermissions.WriteOutNeedsUnlock(PdfPermissions.Read(path)));
+            }
+            finally { Cleanup(path); }
+        }
+
         private static byte[] Latin1(string s) => Encoding.GetEncoding(28591).GetBytes(s);
 
         private static void Cleanup(params string[] paths)

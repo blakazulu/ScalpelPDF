@@ -519,7 +519,8 @@ namespace Scalpel
         private void ToolsProtect_Click(object sender, RoutedEventArgs e)
         {
             if (!RequireOpenDoc()) return;
-            if (!RequirePermission(PdfPermissionSet.Modify)) return;
+            // Writes a copy with the reader's own permissions in place of the author's.
+            if (!EnsureUnrestrictedForWriteOut()) return;
 
             var pw = new ToolField("Password", ToolFieldKind.Password);
             var confirm = new ToolField("Confirm password", ToolFieldKind.Password);
@@ -571,7 +572,7 @@ namespace Scalpel
         private void ToolsSign_Click(object sender, RoutedEventArgs e)
         {
             if (!RequireOpenDoc()) return;
-            if (!RequirePermission(PdfPermissionSet.Modify)) return;
+            if (!EnsureUnrestrictedForWriteOut()) return;   // writes an unprotected signed copy
 
             // 1) Choose the certificate source: a .pfx/.p12 file, or the Windows certificate store
             //    (the latter only offered when the store is available — i.e. on Windows).

@@ -295,9 +295,10 @@ namespace Scalpel
 
         private void CopySelectedText()
         {
-            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Extract)) return;
             if (!string.IsNullOrEmpty(_selectedText))
             {
+                // Only an actual copy is gated: Ctrl+C with nothing selected must not pop a prompt.
+                if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Extract)) return;
                 Clipboard.SetText(_selectedText);
                 SetStatus($"Copied to clipboard");
             }

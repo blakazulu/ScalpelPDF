@@ -119,6 +119,17 @@ namespace Scalpel
             var doc = _doc;
             var dlg = new OpenFileDialog { Filter = "PDF files|*.pdf", Title = "Select PDF to merge", Multiselect = true };
             if (dlg.ShowDialog(this) != true) return;
+            // PdfSharpCore's Import open needs no password for an owner-restricted file, so its pages
+            // would arrive in this document with none of its author's restrictions. Each restricted
+            // file must be unlocked with its own owner password first; cancelling one cancels the
+            // whole merge before anything is imported.
+            foreach (var file in dlg.FileNames)
+            {
+                if (!Scalpel.Services.PdfPermissions.WriteOutNeedsUnlock(Scalpel.Services.PdfPermissions.Read(file))) continue;
+                Scalpel.Services.Logger.Info("Permissions", "perm.merge.restricted", "Merging a restricted file needs its owner password",
+                    new { file });
+                if (!PromptOwnerUnlock(System.IO.Path.GetFileName(file), file)) return;
+            }
             try
             {
                 foreach (var file in dlg.FileNames)
@@ -330,7 +341,8 @@ namespace Scalpel
             var currentFile = _currentFile;
             var selected = PageList.SelectedItems;
             if (selected.Count == 0) { ScalpelDialog.Show(this, "Select pages to extract."); return; }
-            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Extract)) return;
+            // Writes a new, unprotected PDF: a restricted document needs the owner password.
+            if (!EnsureUnrestrictedForWriteOut()) return;
             var dlg = new SaveFileDialog { Filter = "PDF files|*.pdf", Title = "Save extracted pages as",
                                            DefaultExt = "pdf", AddExtension = true,
                                            CheckFileExists = false, CheckPathExists = true };
@@ -444,9 +456,9 @@ namespace Scalpel
         private void SaveInPlaceCore()
         {
             if (_doc is null) { ScalpelDialog.Show(this, "Open a PDF first."); return; }
-            // Saving writes the changed document out: the author must allow changes. A refusal
-            // leaves the tab dirty, so a close that asked to save is cancelled, not lost.
-            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)) return;
+            // The saved file is unprotected, so a restricted document needs the owner password. A
+            // refusal leaves the tab dirty, so a close that asked to save is cancelled, not lost.
+            if (!EnsureUnrestrictedForWriteOut()) return;
             // Save back to the user's real file. After a page edit (crop/rotate) _currentFile is a
             // temp working copy, so the real path is kept in _originalFile. If there is no real path
             // (e.g. a repaired temp-backed open), fall back to Save As.
@@ -562,7 +574,8 @@ namespace Scalpel
                 SetStatus(Loc("Str_St_NotProtected"));
                 return;
             }
-            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)) return;
+            // Removing the protection must never lift the author's restrictions without the owner password.
+            if (!EnsureUnrestrictedForWriteOut()) return;
             if (ScalpelDialog.Show(this, Loc("Str_Dlg_RemovePasswordMsg"), Loc("Str_Lbl_RemovePassword"),
                                    MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
                 return;
@@ -597,7 +610,7 @@ namespace Scalpel
         private void SaveAsCore()
         {
             if (_doc is null || _currentFile is null) { ScalpelDialog.Show(this, "Open a PDF first."); return; }
-            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)) return;
+            if (!EnsureUnrestrictedForWriteOut()) return;
             CommitActiveTextBox();
             var dlg = new SaveFileDialog { Filter = "PDF files|*.pdf", Title = "Save PDF as",
                                            DefaultExt = "pdf", AddExtension = true,
@@ -678,7 +691,7 @@ namespace Scalpel
         private async void SaveFlattened_Click(object sender, RoutedEventArgs e)
         {
             if (_doc is null || _currentFile is null) { ScalpelDialog.Show(this, "Open a PDF first."); return; }
-            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)) return;
+            if (!EnsureUnrestrictedForWriteOut()) return;
             CommitActiveTextBox();
             // Typed form values live in overlay state until they are written into the document, so
             // flatten has to write them first or the rasterized pages come out with empty fields.

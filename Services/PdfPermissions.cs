@@ -74,6 +74,9 @@ namespace Scalpel.Services
         /// is clear. Bit 9 only exists from revision 3 on; in revision 2 it is a reserved 1, so form
         /// filling follows bit 6 there.
         /// </summary>
+        /// <remarks>Bits 11 (assemble: insert/rotate/delete pages) and 12 (high-quality print) are
+        /// deliberately not mapped: page operations always need Modify and printing needs bit 3.
+        /// That is stricter than Table 22 when bit 4 is clear but bit 11 set (fail-closed).</remarks>
         public static PdfPermissionSet FromP(int p, int revision)
         {
             bool Bit(int n) => (p & (1 << (n - 1))) != 0;
@@ -86,6 +89,19 @@ namespace Scalpel.Services
             if (Bit(6) || (revision >= 3 && Bit(9))) set |= PdfPermissionSet.FillForms;
             return set;
         }
+
+        /// <summary>True when <paramref name="granted"/> includes at least one of
+        /// <paramref name="anyOf"/>; <see cref="PdfPermissionSet.None"/> means nothing is needed.</summary>
+        public static bool IsAllowed(PdfPermissionSet granted, PdfPermissionSet anyOf) =>
+            anyOf == PdfPermissionSet.None || (granted & anyOf) != 0;
+
+        /// <summary>
+        /// Whether writing the document out (Save, Save As, flatten, extract pages, protect, sign,
+        /// remove password) first needs the owner password. Scalpel writes unprotected PDFs, so the
+        /// output of a document with ANY restriction would carry none of them: only an owner unlock
+        /// may do that, whatever single permission the write would otherwise seem to need.
+        /// </summary>
+        public static bool WriteOutNeedsUnlock(PdfPermissionSet granted) => granted != PdfPermissionSet.All;
 
         /// <summary>
         /// True only when <paramref name="ownerPassword"/> opens <paramref name="path"/> with owner

@@ -11,7 +11,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this
 
 ### Fixed
 - Deleting, moving or inserting pages no longer throws away unsaved annotations on the other pages; they now stay with the page they were drawn on (annotations on deleted pages go with them).
-- PDFs whose author restricts printing, editing or copying now follow those limits. The owner password unlocks them.
+- PDFs whose author restricts printing, editing or copying now follow those limits, and saving or exporting a copy of one (Save, Save As, flatten, extract pages, protect, sign, remove password) needs the owner password; merging in a restricted file needs that file's owner password. The owner password unlocks them.
 
 ### Changed
 - Redaction box placement on rotated pages now goes through a tested helper (`Services/RedactionGeometry.cs`) that uses the page rotation explicitly (no behaviour change). Redacted pages were also checked: no annotations, form fields or document-info metadata survive.
