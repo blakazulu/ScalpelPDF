@@ -352,6 +352,7 @@
     <sys:String x:Key="Str_St_LinkBlocked">基於安全考量已封鎖連結 - 僅能開啟網頁與電子郵件連結</sys:String>
     <sys:String x:Key="Str_PageN">第 {0} 頁</sys:String>
     <sys:String x:Key="Str_Pwd_Title">需要密碼</sys:String>
+    <sys:String x:Key="Str_Pwd_Protected">「{0}」受密碼保護。</sys:String>
     <sys:String x:Key="Str_St_FileSize">檔案大小：{0}（{1} 位元組）</sys:String>
     <sys:String x:Key="Str_KS_CloseOthers">關閉其他分頁</sys:String>
     <sys:String x:Key="Str_KS_FitWidth">符合寬度</sys:String>

@@ -350,6 +350,7 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_St_LinkBlocked">Link blocked for safety - only web and email links can be opened</sys:String>
     <sys:String x:Key="Str_PageN">Page {0}</sys:String>
     <sys:String x:Key="Str_Pwd_Title">Password Required</sys:String>
+    <sys:String x:Key="Str_Pwd_Protected">"{0}" is password protected.</sys:String>
     <sys:String x:Key="Str_St_FileSize">File size: {0} ({1} bytes)</sys:String>
     <sys:String x:Key="Str_KS_CloseOthers">Close other tabs</sys:String>
     <sys:String x:Key="Str_KS_FitWidth">Fit width</sys:String>

@@ -50,42 +50,18 @@ namespace Scalpel.Services
         /// layer. Setting the parameter directly needs no config file. net48 has no ArgumentList, so
         /// this is a quoted argument string.
         /// </summary>
-        internal static string BuildArguments(string imagePath, string tessdataDir, string lang, bool localThresholding = true)
+        /// <remarks>Tesseract's default (global Otsu) thresholding is kept on purpose. Local
+        /// (Sauvola) thresholding, <c>-c thresholding_method=2</c>, was tried and measured on
+        /// Tesseract 5.4.0: it erased light-gray text completely (100% of words to 0%) and gained
+        /// at most a couple of points elsewhere.</remarks>
+        internal static string BuildArguments(string imagePath, string tessdataDir, string lang)
         {
             var sb = new StringBuilder();
             sb.Append('"').Append(imagePath).Append("\" stdout");
             if (!string.IsNullOrEmpty(tessdataDir))
                 sb.Append(" --tessdata-dir \"").Append(tessdataDir).Append('"');
             sb.Append(" -l ").Append(lang).Append(" -c tessedit_create_tsv=1");
-            // thresholding_method (Sauvola) is unknown to Tesseract older than 5.3.
-            if (localThresholding) sb.Append(" -c thresholding_method=2");
             return sb.ToString();
-        }
-
-        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _thresholdSupport = new();
-
-        /// <summary>True when the engine is Tesseract 5.3 or newer (read once from <c>--version</c>, cached).</summary>
-        private static bool SupportsLocalThresholding(string exe) =>
-            _thresholdSupport.GetOrAdd(exe, e =>
-            {
-                try
-                {
-                    var psi = new ProcessStartInfo(e, "--version")
-                    { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
-                    using var p = Process.Start(psi)!;
-                    string o = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
-                    p.WaitForExit();
-                    return IsVersionAtLeast53(o);
-                }
-                catch { return false; }
-            });
-
-        internal static bool IsVersionAtLeast53(string versionOutput)
-        {
-            var m = System.Text.RegularExpressions.Regex.Match(versionOutput ?? "", @"tesseract\s+v?(\d+)\.(\d+)");
-            if (!m.Success) return false;
-            int maj = int.Parse(m.Groups[1].Value), min = int.Parse(m.Groups[2].Value);
-            return maj > 5 || (maj == 5 && min >= 3);
         }
 
         private string RunTesseract(string imagePath)
@@ -98,7 +74,7 @@ namespace Scalpel.Services
                 RedirectStandardError = true,
                 CreateNoWindow = true,
                 StandardOutputEncoding = Encoding.UTF8,
-                Arguments = BuildArguments(imagePath, _tessdataDir, _lang, SupportsLocalThresholding(_exePath)),
+                Arguments = BuildArguments(imagePath, _tessdataDir, _lang),
             };
 
             using var proc = Process.Start(psi)!;

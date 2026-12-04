@@ -41,11 +41,13 @@ namespace Scalpel.Tests
             Assert.Contains("-c tessedit_create_tsv=1", args);
         }
 
+        // Regression: local (Sauvola) thresholding erased light-gray text (100% -> 0% of words on
+        // Tesseract 5.4.0), so the engine keeps Tesseract's default thresholding.
         [Fact]
-        public void BuildArguments_UsesLocalThresholding()
+        public void BuildArguments_KeepsDefaultThresholding()
         {
             string args = TesseractCliOcrEngine.BuildArguments(@"C:\tmp\page.png", @"C:\data\tessdata", "eng");
-            Assert.Contains("-c thresholding_method=2", args);
+            Assert.DoesNotContain("thresholding_method", args);
         }
 
         [Fact]
@@ -91,15 +93,6 @@ namespace Scalpel.Tests
                 Assert.Empty(OcrAssets.MissingLanguages(dir, codes));
             }
             finally { try { Directory.Delete(root, true); } catch { } }
-        }
-
-        [Fact]
-        public void BuildArguments_OmitsThresholding_ForOldEngines()
-        {
-            Assert.DoesNotContain("thresholding_method", TesseractCliOcrEngine.BuildArguments("a.png", "", "eng", false));
-            Assert.True(TesseractCliOcrEngine.IsVersionAtLeast53("tesseract v5.4.0.2024"));
-            Assert.False(TesseractCliOcrEngine.IsVersionAtLeast53("tesseract 5.0.1"));
-            Assert.False(TesseractCliOcrEngine.IsVersionAtLeast53("tesseract 4.1.1"));
         }
 
         private sealed class FakeRasterizer : IPageRasterizer

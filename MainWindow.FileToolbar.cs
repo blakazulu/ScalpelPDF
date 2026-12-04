@@ -149,7 +149,9 @@ namespace Scalpel
                     if (namedDestMap.Count > 0)
                         RewriteNamedDestLinks(doc, pageOffset, namedDestMap);
                 }
-                SaveTempAndReload();
+                // Merged pages are appended after the existing ones, so every unsaved annotation
+                // keeps its page index: no remap, just keep them.
+                SaveTempAndReload(keepAnnotations: true);
                 SetStatus($"Merged {dlg.FileNames.Length} file(s) - {_doc?.PageCount} total pages");
                 Scalpel.Services.Logger.Info("File", "merge.success", "PDFs merged", new { added = dlg.FileNames.Length });
             }
@@ -499,10 +501,14 @@ namespace Scalpel
                     Scalpel.Services.PdfSaveGuard.Save(_doc, saveTarget);
                     written = true;
                     _doc.Close();
+                    string? previousWorking = _currentFile;
                     // PdfSharpCore can reject the clean copy it just wrote; recover via PDFium.
                     _doc = Scalpel.Services.PdfReopen.OpenModify(tempClean, TryPdfiumStripEncryption,
                         () => App.MakeTempFile("fixed", _s.Id), out var reopened);
                     _currentFile = reopened;
+                    // The working copy this save replaced (and the clean copy, if PDFium had to fix
+                    // it) can go now. Never the user's file; never one the thumbnails still read.
+                    ReleaseSupersededTemps(previousWorking, tempClean);
                 }
                 else
                 {
@@ -674,11 +680,14 @@ namespace Scalpel
                     DrawAnnotationsOnDocument();
                     Scalpel.Services.PdfSaveGuard.Save(_doc, dlg.FileName);
                     _doc.Close();
+                    string? previousWorking = _currentFile;
                     // PdfSharpCore can reject the clean copy it just wrote; recover via PDFium.
                     _doc = Scalpel.Services.PdfReopen.OpenModify(tempClean, TryPdfiumStripEncryption,
                         () => App.MakeTempFile("fixed", _s.Id), out var reopened);
                     _currentFile = reopened;
                     _originalFile = dlg.FileName;
+                    // Same release as Save: only registered temps no path still points at.
+                    ReleaseSupersededTemps(previousWorking, tempClean);
                     FileNameLabel.Text = System.IO.Path.GetFileName(dlg.FileName);
                     MarkDirty(false);
                     RefreshTabStrip();   // the tab takes the new name

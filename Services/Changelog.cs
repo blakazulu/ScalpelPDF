@@ -14,12 +14,12 @@ namespace Scalpel.Services
         {
             new Release("2.2.2", "December 2026", new[]
             {
-                "Fixed: deleting, moving or inserting pages no longer throws away unsaved annotations on the other pages. They now stay with the page they were drawn on.",
+                "Fixed: deleting, moving, inserting or merging pages, and removing a link, no longer throws away unsaved annotations on the other pages. They now stay with the page they were drawn on.",
                 "Fixed: PDFs whose author restricts printing, editing or copying now follow those limits, and saving or exporting a copy of one needs the owner password. The owner password unlocks them.",
                 "Fixed: Extract Pages now keeps the marks you added but have not saved yet.",
                 "Fixed: Hebrew text mixed with numbers or English words keeps its order when saved.",
                 "Fixed: pressing Enter on a save prompt now saves instead of discarding your changes. Dialog buttons (OK, Cancel, Yes, No) are now translated into your language.",
-                "Fixed: OCR reads gray or low-contrast scans more reliably and tells you when a language pack is missing.",
+                "Fixed: OCR now tells you when a language pack is missing, also when you read with more than one language at once.",
                 "Fixed: a restored tab whose file was moved now closes with a single short message.",
             }),
             new Release("2.2.1", "September 2026", new[]

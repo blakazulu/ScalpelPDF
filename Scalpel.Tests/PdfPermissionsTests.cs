@@ -174,12 +174,49 @@ namespace Scalpel.Tests
             finally { Cleanup(path); }
         }
 
+        [Fact]
+        public void TryUnlock_InlineEncryptDictionary_FailsClosed()
+        {
+            // MuPDF / PyMuPDF write /Encrypt as an inline trailer dictionary. PdfSharpCore only
+            // applies its security handler to an indirect /Encrypt, so it opens such a file in
+            // Modify mode with ANY password - a successful open proves nothing there. TryUnlock
+            // must refuse every password rather than unlock on a wrong one.
+            string path = RestrictedRc4Pdf(p: -12, ownerPassword: "owner", inlineEncrypt: true);
+            try
+            {
+                Assert.True(PdfPermissions.WriteOutNeedsUnlock(PdfPermissions.Read(path)));
+                Assert.False(PdfPermissions.TryUnlock(path, "wrong"));
+                Assert.False(PdfPermissions.TryUnlock(path, ""));
+                Assert.False(PdfPermissions.TryUnlock(path, "owner"));
+            }
+            finally { Cleanup(path); }
+        }
+
+        [Fact]
+        public void TryUnlock_SameFileWithIndirectEncrypt_OnlyOwnerPasswordUnlocks()
+        {
+            // Control for the test above: the same hand-built file with an indirect /Encrypt is
+            // checked properly, so the fixture's owner password is right.
+            string path = RestrictedRc4Pdf(p: -12, ownerPassword: "owner", inlineEncrypt: false);
+            try
+            {
+                Assert.True(PdfPermissions.TryUnlock(path, "owner"));
+                Assert.False(PdfPermissions.TryUnlock(path, "wrong"));
+                Assert.False(PdfPermissions.TryUnlock(path, ""));
+            }
+            finally { Cleanup(path); }
+        }
+
+        private static string EmptyPasswordsRestrictedPdf(int p) => RestrictedRc4Pdf(p, "", inlineEncrypt: false);
+
         /// <summary>
-        /// A one-page PDF encrypted with the standard handler, revision 2 (40-bit RC4), where both
-        /// the user and the owner password are empty (PDF 32000-1 7.6.3.3/7.6.3.4, Algorithms 2-4).
-        /// It holds no strings or streams, so nothing else needs encrypting.
+        /// A one-page PDF encrypted with the standard handler, revision 2 (40-bit RC4), with an
+        /// empty user password and the given owner password (PDF 32000-1 7.6.3.3/7.6.3.4,
+        /// Algorithms 2-4). It holds no strings or streams, so nothing else needs encrypting.
+        /// <paramref name="inlineEncrypt"/> writes the encryption dictionary inline in the trailer
+        /// (as MuPDF does) instead of as an indirect object.
         /// </summary>
-        private static string EmptyPasswordsRestrictedPdf(int p)
+        private static string RestrictedRc4Pdf(int p, string ownerPassword, bool inlineEncrypt)
         {
             byte[] pad =
             [
@@ -189,9 +226,16 @@ namespace Scalpel.Tests
             byte[] id = [0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF, 0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF];
             using var md5 = System.Security.Cryptography.MD5.Create();
 
+            // Padded owner password: its bytes, then the padding string, 32 bytes in all.
+            byte[] ownerBytes = Latin1(ownerPassword);
+            byte[] paddedOwner = new byte[32];
+            int n = Math.Min(ownerBytes.Length, 32);
+            Array.Copy(ownerBytes, paddedOwner, n);
+            Array.Copy(pad, 0, paddedOwner, n, 32 - n);
+
             // Algorithm 3: O = RC4(MD5(padded owner password)[0..5], padded user password).
             byte[] ownerKey = new byte[5];
-            Array.Copy(md5.ComputeHash(pad), ownerKey, 5);
+            Array.Copy(md5.ComputeHash(paddedOwner), ownerKey, 5);
             byte[] o = Rc4(ownerKey, pad);
 
             // Algorithm 2: key = MD5(padded user password + O + P (LE) + ID[0])[0..5].
@@ -207,13 +251,22 @@ namespace Scalpel.Tests
             byte[] u = Rc4(key, pad);
 
             static string Hex(byte[] bytes) => BitConverter.ToString(bytes).Replace("-", "");
-            string[] objects =
-            [
-                "<< /Type /Catalog /Pages 2 0 R >>",
-                "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>",
-                $"<< /Filter /Standard /V 1 /R 2 /Length 40 /O <{Hex(o)}> /U <{Hex(u)}> /P {p} >>",
-            ];
+            string encryptDict = $"<< /Filter /Standard /V 1 /R 2 /Length 40 /O <{Hex(o)}> /U <{Hex(u)}> /P {p} >>";
+            string[] objects = inlineEncrypt
+                ?
+                [
+                    "<< /Type /Catalog /Pages 2 0 R >>",
+                    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+                    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>",
+                ]
+                :
+                [
+                    "<< /Type /Catalog /Pages 2 0 R >>",
+                    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+                    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>",
+                    encryptDict,
+                ];
+            string encryptEntry = inlineEncrypt ? encryptDict : "4 0 R";
             var sb = new StringBuilder("%PDF-1.4\n");
             var offsets = new int[objects.Length];
             for (int i = 0; i < objects.Length; i++)
@@ -224,7 +277,7 @@ namespace Scalpel.Tests
             int xref = sb.Length;
             sb.Append($"xref\n0 {objects.Length + 1}\n0000000000 65535 f\r\n");
             foreach (int off in offsets) sb.Append($"{off:D10} 00000 n\r\n");
-            sb.Append($"trailer\n<< /Size {objects.Length + 1} /Root 1 0 R /Encrypt 4 0 R /ID [<{Hex(id)}> <{Hex(id)}>] >>\n");
+            sb.Append($"trailer\n<< /Size {objects.Length + 1} /Root 1 0 R /Encrypt {encryptEntry} /ID [<{Hex(id)}> <{Hex(id)}>] >>\n");
             sb.Append($"startxref\n{xref}\n%%EOF\n");
 
             string path = Tmp();

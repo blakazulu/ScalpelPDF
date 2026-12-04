@@ -350,6 +350,7 @@
     <sys:String x:Key="Str_St_LinkBlocked">出于安全考虑已阻止此链接 - 仅可打开网页和电子邮件链接</sys:String>
     <sys:String x:Key="Str_PageN">第 {0} 页</sys:String>
     <sys:String x:Key="Str_Pwd_Title">需要密码</sys:String>
+    <sys:String x:Key="Str_Pwd_Protected">“{0}”受密码保护。</sys:String>
     <sys:String x:Key="Str_St_FileSize">文件大小：{0}（{1} 字节）</sys:String>
     <sys:String x:Key="Str_KS_CloseOthers">关闭其他标签页</sys:String>
     <sys:String x:Key="Str_KS_FitWidth">适合宽度</sys:String>

@@ -350,6 +350,7 @@ Puede desinstalarla en cualquier momento desde Agregar o quitar programas.</sys:
     <sys:String x:Key="Str_St_LinkBlocked">Enlace bloqueado por seguridad: solo se pueden abrir enlaces web y de correo</sys:String>
     <sys:String x:Key="Str_PageN">Página {0}</sys:String>
     <sys:String x:Key="Str_Pwd_Title">Se requiere contraseña</sys:String>
+    <sys:String x:Key="Str_Pwd_Protected">"{0}" está protegido con contraseña.</sys:String>
     <sys:String x:Key="Str_St_FileSize">Tamaño del archivo: {0} ({1} bytes)</sys:String>
     <sys:String x:Key="Str_KS_CloseOthers">Cerrar las demás pestañas</sys:String>
     <sys:String x:Key="Str_KS_FitWidth">Ajustar al ancho</sys:String>

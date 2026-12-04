@@ -122,17 +122,30 @@ namespace Scalpel.Services
         /// the user password alone throws "the owner password is required". So a successful
         /// Modify open is the proof. (Its <c>HasOwnerPermissions</c> flag is NOT used: it also
         /// reads true after a read-only open with the user password.)</para>
-        /// <para>Limit: PdfSharpCore only decrypts RC4 files (/V 1-3). For AES files it throws,
-        /// and this returns false - but Scalpel cannot open those files for editing either.</para>
+        /// <para>Control probe (fail closed): PdfSharpCore only applies its security handler when
+        /// the trailer's <c>/Encrypt</c> is an indirect reference. When it is an inline dictionary
+        /// (how MuPDF and PyMuPDF write every encrypted file) the library ignores the encryption
+        /// and a Modify open succeeds with any password. So after a successful open, a random
+        /// password that cannot be right is tried too; if that ALSO opens, the check is meaningless
+        /// for this file and every password is refused. Such a file stays restricted.</para>
+        /// <para>Measured with PdfSharpCore 1.3.67: RC4 (40/128-bit), AES-128 and AES-256 files
+        /// with an indirect <c>/Encrypt</c> unlock with the owner password and with nothing
+        /// else.</para>
         /// <para>The empty string is a real attempt, not a refusal: a file can carry restrictions
         /// with no owner password at all, and then "" is what unlocks it.</para>
         /// </summary>
         public static bool TryUnlock(string path, string ownerPassword)
         {
             if (string.IsNullOrEmpty(path) || ownerPassword is null) return false;
+            if (!OpensForModify(path, ownerPassword)) return false;
+            return !OpensForModify(path, "scalpel-probe-" + Guid.NewGuid().ToString("N"));
+        }
+
+        private static bool OpensForModify(string path, string password)
+        {
             try
             {
-                using var doc = PdfReader.Open(path, ownerPassword, PdfDocumentOpenMode.Modify);
+                using var doc = PdfReader.Open(path, password, PdfDocumentOpenMode.Modify);
                 return true;
             }
             catch

@@ -184,7 +184,8 @@ namespace Scalpel
 
                 annotsArr.Elements.RemoveAt(annotIndex);
                 MarkDirty();
-                SaveTempAndReload();
+                // Removing a link changes no page, so the unsaved annotations stay where they are.
+                SaveTempAndReload(keepAnnotations: true);
                 // Refresh the current page view so the overlay disappears.
                 int sel = PageList.SelectedIndex;
                 PageList.SelectedIndex = -1;

@@ -105,7 +105,7 @@ Scalpel has `OcrService`, `TesseractCliOcrEngine` and `OcrAssets`.
 
 | Upstream change | Verdict | Note |
 |---|---|---|
-| 1.9.8: OCR sets its thresholds locally so a gray scan on a white page reads | **Fixed (Task 10)** | Check Scalpel's binarization or threshold settings in `OcrService`. |
+| 1.9.8: OCR sets its thresholds locally so a gray scan on a white page reads | **Not fixed** (local thresholding hurt light text in testing) | Tried in Task 10 (`-c thresholding_method=2`, Sauvola) and removed after the final review: on Tesseract 5.4.0 it took light-gray text (gray 180-210 on white, or on a light-gray page) from 100% to 0% of words read, and gained at most 2 points elsewhere. Scalpel keeps Tesseract's default thresholding. Revisit only with a real gray scan the default fails on. |
 | 1.9.8: a sharp scan keeps its detail when a low-resolution background is the page's largest image | **Not checked** | Relevant if Scalpel picks the largest image on a page for rasterization. |
 | 1.9.8: OCR near the source resolution so pasted spreadsheets read whole columns | **Not checked** | Check `RecognizeRegionText` (OCR Region). Its render resolution may be too low for dense columns. |
 | 1.9.0: OCR checks installed languages and keeps the Tesseract fallback for invalid models | **Fixed (Task 10)** | Check `OcrAssets` language checks. Relevant to the OCR installer bundle TODO in memory. |
@@ -116,7 +116,7 @@ Scalpel already deletes per-tab temp files on close (`App.ReleaseTempFiles(owner
 
 | Upstream change | Verdict | Note |
 |---|---|---|
-| 1.9.8 (#495): closing a window releases its tabs' temp copies; a saved tab keeps at most two; a finished save deletes its temp copies at once | **Fixed (Task 7)** | Check Scalpel's temp handling after Save. Scalpel's per-session release already covers close; check the save path. |
+| 1.9.8 (#495): closing a window releases its tabs' temp copies; a saved tab keeps at most two; a finished save deletes its temp copies at once | **Fixed (Task 7 and final review)** for page operations, Save and Save As: each deletes the working copy it replaces (Save keeps the one the sidebar thumbnails still read until the next page operation, so a saved tab keeps at most two). Undo, redo and the Tools-menu paths still keep theirs until the tab closes. | Scalpel's per-session release already covers close. |
 | 1.8.80: closing inactive tabs keeps the active document and sidebar | **Not affected** (`CloseSession` leaves the active session untouched) | Check `CloseMany` for the active-tab selection. |
 | 1.9.5: session restore | **Fixed (Task 11)** (a moved file closes with one message; startup restore already dropped missing files) | Scalpel already has `TryRestoreOpenTabs()` and deferred tabs. Compare behaviour for a restored tab whose file has moved. |
 | 1.9.5: moving tabs between windows | **Idea** | Scalpel is single-window. Not a port. |
@@ -188,12 +188,13 @@ Verdicts in section 3 are now updated in place. Summary of what was checked and 
 | 3.1 Rasterize Region | **Not affected.** Scalpel has no such feature; Flatten and Compress output image-only pages. |
 | 3.1 marks survive page edits | **Fixed** (task 1): redaction marks are highlight annotations, so the page delete, move and insert fix covers them. |
 | 3.2 protected-file fallback chain | **Not changed** (preserved). |
-| 3.2 owner permissions, owner-password unlock, security round | **Fixed** (task 3): print, modify, extract, annotate and fill-forms limits are enforced; the owner password unlocks per tab; every write-out of a restricted PDF needs it; merge checks restricted inputs; unreadable security fails closed. Single-instance pipe restricted to the current user: **Fixed** (task 4). |
-| 3.3 page delete keeps annotations | **Fixed** (task 1): delete, move, insert and drag-reorder keep unsaved annotations. |
+| 3.2 owner permissions, owner-password unlock, security round | **Fixed** (task 3): print, modify, extract, annotate and fill-forms limits are enforced; the owner password unlocks per tab; every write-out of a restricted PDF needs it; merge checks restricted inputs; unreadable security fails closed. Final review: a file whose `/Encrypt` is an inline dictionary (MuPDF / PyMuPDF output) is opened by PdfSharpCore with any password, so the unlock check now also tries a random password and refuses every password when that one opens too: such files stay restricted (cannot be unlocked yet). Dragging to select text on a no-copy PDF shows a toast instead of the password prompt; the prompt itself now has translated buttons, Enter, Esc and focus. Single-instance pipe restricted to the current user: **Fixed** (task 4). |
+| 3.3 page delete keeps annotations | **Fixed** (task 1, final review): delete, move, insert, drag-reorder, merge and link removal keep unsaved annotations. |
 | 3.3 edits kept through saves and exports | **Fixed** (task 6): Extract Pages includes unsaved annotations; Save As was already fine. |
 | 3.3 Hebrew order | **Fixed** (task 8): real bug in `BidiReorder`, rewritten per UAX #9; read-back for editing fixed. |
-| 3.4 local thresholding, language-pack check | **Fixed** (task 10). Low-resolution-background and near-source-resolution rows: **Not checked**. |
-| 3.5 temp copies (#495) | **Fixed** (task 7): superseded temp working copies are deleted during the session. |
+| 3.4 local thresholding | **Not fixed** (local thresholding hurt light text in testing): added in task 10, removed after the final review measured light-gray text going from 100% to 0% of words on Tesseract 5.4.0. |
+| 3.4 language-pack check | **Fixed** (task 10): each language of a multi-language OCR run is checked against the tessdata folder actually used, and a missing pack gets one clear message. Low-resolution-background and near-source-resolution rows: **Not checked**. |
+| 3.5 temp copies (#495) | **Fixed** (task 7, final review): page operations, Save and Save As delete the working copy they replace during the session. Undo, redo and the Tools-menu paths still keep theirs until the tab closes. |
 | 3.5 closing inactive tabs | **Not affected.** `CloseSession` leaves the active session untouched. |
 | 3.5 restored tab whose file moved | **Fixed** (task 11): closes with one message. |
 | 3.6 update links | **Fixed** (task 5): only trusted https hosts are opened. |
@@ -204,5 +205,6 @@ Verdicts in section 3 are now updated in place. Summary of what was checked and 
 
 Open follow-ups:
 
-- Merge and link removal still drop unsaved annotations (found in the task 1 review).
+- PDFs with an inline `/Encrypt` dictionary (MuPDF / PyMuPDF) cannot be unlocked with the owner password: PdfSharpCore does not check passwords for them, so Scalpel refuses every password. Next step: check owner rights through PDFium (`FPDF_LoadDocument` with the password, then `FPDF_GetDocPermissions`) on `PdfiumGate`.
+- Undo, redo and the Tools-menu paths still keep superseded temp working copies until the tab closes.
 - Restricted fillable forms cannot be saved without the owner password until a protection-preserving save exists. A file with separate user and owner passwords cannot be opened with only the user password (pre-existing bug, not fixed).

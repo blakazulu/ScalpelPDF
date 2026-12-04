@@ -814,7 +814,7 @@ namespace Scalpel
             var sp = new StackPanel { Margin = new Thickness(20, 16, 20, 16) };
             sp.Children.Add(new TextBlock
             {
-                Text         = message ?? $"\"{System.IO.Path.GetFileName(filename)}\" is password protected.",
+                Text         = message ?? string.Format(Loc("Str_Pwd_Protected"), System.IO.Path.GetFileName(filename)),
                 Foreground   = fgPri,
                 FontFamily   = fontUI,
                 FontSize     = (double)Application.Current.FindResource("FsBody"),
@@ -833,22 +833,26 @@ namespace Scalpel
             sp.Children.Add(pwBox);
 
             var btnRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            // Enter confirms (IsDefault), Esc cancels (IsCancel), and the password box has focus on
+            // open so the user can type straight away.
             var cancelBtn = new Button
             {
-                Content = "Cancel",
-                Style   = (Style)Application.Current.FindResource("StudioToolButton"),
-                Width   = 80,
-                Margin  = new Thickness(0, 0, 8, 0)
+                Content  = Loc("Str_Btn_Cancel"),
+                Style    = (Style)Application.Current.FindResource("StudioToolButton"),
+                MinWidth = 80,
+                Margin   = new Thickness(0, 0, 8, 0),
+                IsCancel = true
             };
             var okBtn = new Button
             {
-                Content = okLabel ?? "Open",
-                Style   = (Style)Application.Current.FindResource("StudioPrimaryButton"),
-                MinWidth = 80
+                Content   = okLabel ?? Loc("Str_Btn_OK"),
+                Style     = (Style)Application.Current.FindResource("StudioPrimaryButton"),
+                MinWidth  = 80,
+                IsDefault = true
             };
             okBtn.Click     += (s, ev) => { result = pwBox.Password; win.DialogResult = true; };
             cancelBtn.Click += (s, ev) => { win.DialogResult = false; };
-            pwBox.KeyDown   += (s, ev) => { if (ev.Key == Key.Enter) { result = pwBox.Password; win.DialogResult = true; } };
+            win.Loaded      += (_, _) => { pwBox.Focus(); Keyboard.Focus(pwBox); };
             btnRow.Children.Add(cancelBtn);
             btnRow.Children.Add(okBtn);
             sp.Children.Add(btnRow);

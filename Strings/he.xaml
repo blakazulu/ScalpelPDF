@@ -350,6 +350,7 @@
     <sys:String x:Key="Str_St_LinkBlocked">הקישור נחסם מטעמי אבטחה - ניתן לפתוח רק קישורי אינטרנט ודואר אלקטרוני</sys:String>
     <sys:String x:Key="Str_PageN">עמוד {0}</sys:String>
     <sys:String x:Key="Str_Pwd_Title">נדרשת סיסמה</sys:String>
+    <sys:String x:Key="Str_Pwd_Protected">הקובץ "{0}" מוגן בסיסמה.</sys:String>
     <sys:String x:Key="Str_St_FileSize">גודל הקובץ: {0} ({1} בתים)</sys:String>
     <sys:String x:Key="Str_KS_CloseOthers">סגירת שאר הלשוניות</sys:String>
     <sys:String x:Key="Str_KS_FitWidth">התאמה לרוחב</sys:String>

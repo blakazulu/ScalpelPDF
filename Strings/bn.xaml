@@ -350,6 +350,7 @@
     <sys:String x:Key="Str_St_LinkBlocked">নিরাপত্তার কারণে লিঙ্কটি বন্ধ করা হয়েছে - শুধুমাত্র ওয়েব ও ইমেল লিঙ্ক খোলা যায়</sys:String>
     <sys:String x:Key="Str_PageN">পৃষ্ঠা {0}</sys:String>
     <sys:String x:Key="Str_Pwd_Title">পাসওয়ার্ড প্রয়োজন</sys:String>
+    <sys:String x:Key="Str_Pwd_Protected">"{0}" পাসওয়ার্ড দিয়ে সুরক্ষিত।</sys:String>
     <sys:String x:Key="Str_St_FileSize">ফাইলের আকার: {0} ({1} বাইট)</sys:String>
     <sys:String x:Key="Str_KS_CloseOthers">অন্য ট্যাবগুলি বন্ধ করুন</sys:String>
     <sys:String x:Key="Str_KS_FitWidth">প্রস্থে ফিট করুন</sys:String>

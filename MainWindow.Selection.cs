@@ -326,10 +326,15 @@ namespace Scalpel
         {
             if (_currentFile is null || pageIdx < 0) return;
             if (!_renderDims.ContainsKey(pageIdx)) return;
-            // A drag selection copies the words to the clipboard (owner permissions).
-            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Extract))
+            // A drag selection copies the words to the clipboard (owner permissions). It runs from
+            // mouse-up on every drag, so a refusal is a toast, not the modal owner-password prompt;
+            // the restricted badge and the explicit copy commands still offer the password.
+            if (!HasPermission(Scalpel.Services.PdfPermissionSet.Extract))
             {
+                Logger.Info("Permissions", "perm.refused", "Drag-select copy not allowed by the document's owner permissions",
+                    new { needed = "Extract", allowed = _permissions.ToString() });
                 ClearTextSelection();
+                ShowToast(Loc("Str_Perm_ReadOnlyBadge"));
                 return;
             }
 

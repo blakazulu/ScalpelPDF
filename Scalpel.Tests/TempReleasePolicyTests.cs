@@ -42,6 +42,21 @@ namespace Scalpel.Tests
         }
 
         [Fact]
+        public void CanDelete_SaveChain_KeepsOnlyTheCopyThumbnailsRead()
+        {
+            // Save swaps the working copy but leaves the thumbnails on the one they were built from.
+            // Save 1: W0 -> C1, thumbnails still read W0, so W0 stays.
+            const string W0 = @"C:\Users\x\AppData\Local\Scalpel\Temp\scalpel_p1_temp_w0.pdf";
+            const string C1 = @"C:\Users\x\AppData\Local\Scalpel\Temp\scalpel_p1_clean_c1.pdf";
+            const string C2 = @"C:\Users\x\AppData\Local\Scalpel\Temp\scalpel_p1_clean_c2.pdf";
+            Assert.False(TempReleasePolicy.CanDelete(W0, C1, Orig, new[] { W0 }));
+            // Save 2: C1 -> C2; nothing reads C1 any more.
+            Assert.True(TempReleasePolicy.CanDelete(C1, C2, Orig, new[] { W0 }));
+            // A later page-op reload moves the thumbnails to its new file: W0 can go then.
+            Assert.True(TempReleasePolicy.CanDelete(W0, Cur, Orig, new[] { Cur }));
+        }
+
+        [Fact]
         public void CanDelete_NullCurrentAndOriginal_StillSafeForUnreferenced()
             => Assert.True(TempReleasePolicy.CanDelete(Old, null, null, new List<string>()));
     }

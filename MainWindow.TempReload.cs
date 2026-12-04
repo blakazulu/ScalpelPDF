@@ -117,7 +117,7 @@ namespace Scalpel
         }
 
         /// <summary>
-        /// Deletes working copies a temp reload has just replaced. Only the ACTIVE session's own
+        /// Deletes working copies a temp reload or a save has just replaced. Only the ACTIVE session's own
         /// files are ever considered. Undo/redo entries hold document BYTES (<c>UndoEntry.DocBytes</c>),
         /// not paths, so they never pin a file; what can still point at a file is the session's
         /// current and original paths, its permission source, its thumbnail source and (for a
@@ -209,6 +209,10 @@ namespace Scalpel
                 _doc = PdfReader.Open(tempPath, PdfDocumentOpenMode.Modify);
             }
             _currentFile = tempPath;
+            // After a Save the thumbnails can still be reading an older working copy than
+            // previousFile (Save swaps the working file but keeps the thumbnails). RefreshPageList
+            // below moves them to the new file, so that copy can go too.
+            string? previousThumbsFile = _s.ThumbsForPath;
 
             // Restore rotations in the reopened in-memory doc so saves, form fields,
             // and all other operations see the correct rotation values.
@@ -223,7 +227,7 @@ namespace Scalpel
 
             // The reload worked: the previous working copy (and the unfixed intermediate) are dead
             // weight now. RefreshPageList above already cancelled the old thumbnail loader.
-            ReleaseSupersededTemps(previousFile, intermediateFile);
+            ReleaseSupersededTemps(previousFile, intermediateFile, previousThumbsFile);
 
             // In Continuous view the strip caches one rendered slot per page. After a
             // page-modifying reload (e.g. crop) it must be rebuilt so the main view reflects the
