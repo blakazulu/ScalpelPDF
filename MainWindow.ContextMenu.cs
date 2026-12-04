@@ -117,7 +117,20 @@ namespace Scalpel
                     Scalpel.Services.PageRotation.Set(_doc.Pages[idx], _doc.Pages[idx].Rotate + delta);
                 int restoreIdx = PageList.SelectedIndex;
 
-                SaveTempAndReload(keepAnnotations: true);
+                // Every other page keeps its render dims through the reload (they are the frame its
+                // annotations are measured in). A turned page's annotations are remapped below into
+                // the turned frame, so it carries that frame: (w, h) -> (h, w) on a quarter turn.
+                bool quarterTurn = ((delta % 180) + 180) % 180 == 90;
+                var keptDims = new Dictionary<int, (int w, int h)>(_renderDims);
+                foreach (var idx in indices)
+                {
+                    if (_renderDims.TryGetValue(idx, out var rd) && rd.w > 0 && rd.h > 0)
+                        keptDims[idx] = quarterTurn ? (rd.h, rd.w) : rd;
+                    else
+                        keptDims.Remove(idx);
+                }
+
+                SaveTempAndReload(keepAnnotations: true, keptDims: keptDims);
 
                 // Turn the kept annotations with the page they sit on. Items near a shrinking edge
                 // are clamped inside the new frame by the remap, so nothing lands off-page.

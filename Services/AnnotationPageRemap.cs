@@ -30,6 +30,20 @@ namespace Scalpel.Services
             return result;
         }
 
+        /// <summary>Re-keys any per-page value (for example a page's render dims, the canvas frame its
+        /// annotation coordinates are measured against) through <paramref name="newToOld"/>. Deleted
+        /// pages are dropped and inserted pages get no entry. Returns a new dictionary.</summary>
+        public static Dictionary<int, TValue> RemapValues<TValue>(IReadOnlyDictionary<int, TValue> byPage, IReadOnlyList<int> newToOld)
+        {
+            var result = new Dictionary<int, TValue>();
+            for (int n = 0; n < newToOld.Count; n++)
+            {
+                int old = newToOld[n];
+                if (old >= 0 && byPage.TryGetValue(old, out var value)) result[n] = value;
+            }
+            return result;
+        }
+
         /// <summary>old index -> new index for every surviving page (deleted and inserted pages
         /// have no entry). Used to retarget undo/redo entries that name a page.</summary>
         public static Dictionary<int, int> OldToNew(IReadOnlyList<int> newToOld)

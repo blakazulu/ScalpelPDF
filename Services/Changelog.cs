@@ -14,7 +14,7 @@ namespace Scalpel.Services
         {
             new Release("2.2.2", "December 2026", new[]
             {
-                "Fixed: deleting, moving, inserting or merging pages, and removing a link, no longer throws away unsaved annotations on the other pages. They now stay with the page they were drawn on.",
+                "Fixed: deleting, moving, inserting or merging pages, and removing a link, no longer throws away unsaved annotations on the other pages. They now stay with the page they were drawn on and are saved even on pages you have not looked at again.",
                 "Fixed: PDFs whose author restricts printing, editing or copying now follow those limits, and saving or exporting a copy of one needs the owner password. The owner password unlocks them.",
                 "Fixed: Extract Pages now keeps the marks you added but have not saved yet.",
                 "Fixed: Hebrew text mixed with numbers or English words keeps its order when saved.",

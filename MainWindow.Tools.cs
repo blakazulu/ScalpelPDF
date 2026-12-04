@@ -1248,7 +1248,9 @@ namespace Scalpel
             {
                 int pageIdx = kvp.Key;
                 if (pageIdx >= _doc!.PageCount) continue;
-                if (!_renderDims.TryGetValue(pageIdx, out var dims) || dims.w <= 0 || dims.h <= 0) continue;
+                // A marked page the user has not viewed since a reload must still be redacted.
+                if (!kvp.Value.OfType<HighlightAnnotation>().Any()) continue;
+                if (!TryGetCanvasDims(pageIdx, out var dims)) continue;
                 // The marks are on the rotated canvas; RedactionService paints on the rotated view
                 // of the page. Convert from the unrotated MediaBox size plus the page's rotation
                 // instead of trusting PdfSharpCore's Width/Height to be rotation-aware.

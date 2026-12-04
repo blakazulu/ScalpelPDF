@@ -15,7 +15,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this
 ### Fixed
 - OCR now tells you when a language pack is missing, also when you read with more than one language at once (each language is checked on its own, in the folder OCR actually uses).
 - Saving a document now deletes the temporary working copy it replaces instead of keeping it until the tab closes.
-- Deleting, moving, inserting or merging pages, and removing a link, no longer throw away unsaved annotations on the other pages; they now stay with the page they were drawn on (annotations on deleted pages go with them).
+- Deleting, moving, inserting or merging pages, and removing a link, no longer throw away unsaved annotations on the other pages; they now stay with the page they were drawn on and are saved even on pages you have not looked at again (annotations on deleted pages go with them).
 - PDFs whose author restricts printing, editing or copying now follow those limits, and saving or exporting a copy of one (Save, Save As, flatten, extract pages, protect, sign, remove password) needs the owner password; merging in a restricted file needs that file's owner password. The owner password unlocks them.
 - Extract Pages now keeps the marks you added but have not saved yet.
 - Hebrew text mixed with numbers or English words keeps its order when saved.

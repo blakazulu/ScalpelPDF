@@ -89,7 +89,10 @@ namespace Scalpel
             }
             RemapUndoPages(_undoStack, newToOld);
             RemapUndoPages(_redoStack, newToOld);
-            SaveTempAndReload(keepAnnotations: true);
+            // The render dims are the frame each page's annotation coordinates were drawn against;
+            // they follow the page as well (page sizes do not change in a delete/move/insert).
+            SaveTempAndReload(keepAnnotations: true,
+                              keptDims: AnnotationPageRemap.RemapValues(_renderDims, newToOld));
         }
 
         /// <summary>
@@ -138,14 +141,28 @@ namespace Scalpel
             }
         }
 
-        private void SaveTempAndReload(bool keepAnnotations = false)
+        /// <param name="keptDims">With <paramref name="keepAnnotations"/>: the render dims to keep,
+        /// keyed by the pages' indexes AFTER the operation. Defaults to the current dims unchanged
+        /// (an operation that does not move pages). They are the canvas frame the kept annotations'
+        /// coordinates are measured against; dropping them made the save skip every page the user
+        /// had not viewed again since the reload, silently losing its annotations.</param>
+        private void SaveTempAndReload(bool keepAnnotations = false,
+                                       IReadOnlyDictionary<int, (int w, int h)>? keptDims = null)
         {
             if (_doc is null || _currentFile is null) return;
             // Overlay annotations are unsaved, still-editable user work. Callers that don't change
             // page identity (crop) pass keepAnnotations:true so annotations on other pages survive
             // the reload and stay selectable/movable; they are re-rendered after the doc reopens.
             if (!keepAnnotations) _annotations.Clear();
+            // Snapshot first: the default source is _renderDims itself, cleared just below.
+            var carriedDims = keepAnnotations ? (keptDims ?? _renderDims).ToList() : null;
             _renderDims.Clear();
+            // Pages the reload re-renders get fresh dims; the rest keep the frame their annotations
+            // were drawn against.
+            if (carriedDims is not null)
+                foreach (var kv in carriedDims)
+                    if (kv.Key >= 0 && kv.Key < _doc.PageCount && kv.Value.w > 0 && kv.Value.h > 0)
+                        _renderDims[kv.Key] = kv.Value;
             InvalidateBlankCache();
             ClearSelection();
             MarkDirty();

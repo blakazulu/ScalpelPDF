@@ -128,6 +128,71 @@ namespace Scalpel
             }
         }
 
+        /// <summary>
+        /// The canvas frame (DIPs) a page's annotation coordinates are measured against. Normally
+        /// the dims the renderer recorded for the page. A page that has annotations but no recorded
+        /// dims (not rendered since the last reload) gets the frame the renderer would give it now -
+        /// measured by PDFium from the working file exactly as <see cref="RenderPage"/> sizes it,
+        /// falling back to the MediaBox - so its annotations are kept rather than skipped. Logs a
+        /// warning when it has to compute one. False only when no frame can be worked out at all.
+        /// </summary>
+        private bool TryGetCanvasDims(int pageIdx, out (int w, int h) dims)
+        {
+            if (_renderDims.TryGetValue(pageIdx, out dims) && dims.w > 0 && dims.h > 0) return true;
+            dims = default;
+            if (_doc is null || pageIdx < 0 || pageIdx >= _doc.PageCount) return false;
+
+            double pageW = 0, pageH = 0;
+            string? file = _currentFile;
+            if (!string.IsNullOrEmpty(file) && File.Exists(file))
+            {
+                try
+                {
+                    int pi = pageIdx;
+                    (pageW, pageH) = Scalpel.Services.PdfiumGate.Run(() =>
+                    {
+                        using var reader = Scalpel.Services.PinnedDocReader.Open(file!, new PageDimensions(2048, 2048));
+                        if (pi >= reader.GetPageCount()) return (0.0, 0.0);
+                        using var pageReader = reader.GetPageReader(pi);
+                        return ((double)pageReader.GetPageWidth(), (double)pageReader.GetPageHeight());
+                    });
+                }
+                catch { pageW = pageH = 0; }
+            }
+            if (!(pageW > 0) || !(pageH > 0))
+            {
+                try
+                {
+                    var mb = _doc.Pages[pageIdx].MediaBox;
+                    pageW = Math.Abs(mb.Width);
+                    pageH = Math.Abs(mb.Height);
+                }
+                catch { return false; }
+            }
+
+            // Same rotation source as RenderPage: the working file has /Rotate stripped and the
+            // bitmap is turned by _pageRotations.
+            _pageRotations.TryGetValue(pageIdx, out int rot);
+            double dpiX = 1.0, dpiY = 1.0;
+            try
+            {
+                if (Dispatcher.CheckAccess())
+                {
+                    var dpi = VisualTreeHelper.GetDpi(this);
+                    dpiX = dpi.DpiScaleX;
+                    dpiY = dpi.DpiScaleY;
+                }
+            }
+            catch { }
+            dims = Scalpel.Services.ViewerRenderResolution.CanvasDims(
+                pageW, pageH, rot, _viewMode == ViewMode.Continuous, dpiX, dpiY, _zoomLevel);
+            if (dims.w <= 0 || dims.h <= 0) return false;
+            Scalpel.Services.Logger.Warn("Save", "renderdims.missing",
+                "Page had annotations but no render dims; computed them instead of skipping the page",
+                new { page = pageIdx + 1, w = dims.w, h = dims.h });
+            return true;
+        }
+
         private void DrawAnnotationsOnDocument()
         {
             if (_doc is null) return;
@@ -141,10 +206,12 @@ namespace Scalpel
                 int pageIdx = kvp.Key;
                 var annots = kvp.Value;
                 if (annots.Count == 0 || pageIdx >= _doc.PageCount) continue;
-                if (!_renderDims.ContainsKey(pageIdx)) continue;
+                // Never skip a page just because it has no render dims: that silently dropped its
+                // unsaved annotations from the saved file.
+                if (!TryGetCanvasDims(pageIdx, out var canvasDims)) continue;
 
                 var page = _doc.Pages[pageIdx];
-                var (renderW, renderH) = _renderDims[pageIdx];
+                var (renderW, renderH) = canvasDims;
 
                 // Take the ORIGINAL words out of the page before drawing over them. The opaque
                 // cover below hides them on screen but leaves them in the content stream, where
