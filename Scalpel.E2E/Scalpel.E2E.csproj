@@ -21,6 +21,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The fixes suite rebuilds a saved Hebrew line in logical order exactly as the app does. -->
+    <Compile Include="..\Services\BidiReorder.cs" Link="Linked\BidiReorder.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Screen.AllScreens, used to place the launched app window on a specific monitor
          (so it doesn't fight the developer's primary display for foreground). -->
     <Reference Include="System.Windows.Forms" />

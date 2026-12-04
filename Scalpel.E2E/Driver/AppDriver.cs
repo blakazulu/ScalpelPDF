@@ -1303,6 +1303,128 @@ public sealed class AppDriver : IDisposable
         catch { return false; }
     }
 
+    /// <summary>Title and text lines of every modal dialog up right now (empty when none).</summary>
+    public List<string> OpenDialogDescriptions() => OpenDialogs().Select(DescribeDialog).ToList();
+
+    /// <summary>
+    /// Types <paramref name="password"/> into the PasswordBox of an open dialog (the owner-password
+    /// prompt) through the UIA Value pattern, which WPF's PasswordBoxAutomationPeer supports.
+    /// False if no dialog with a password box appears within the timeout.
+    /// </summary>
+    public bool SetDialogPassword(string password, int timeoutMs = 5000)
+    {
+        for (int waited = 0; waited < timeoutMs; waited += 200)
+        {
+            try
+            {
+                foreach (var w in DialogWindows(GetMainWindowHandle()))
+                {
+                    try
+                    {
+                        var box = w.FindAllDescendants(cf => cf.ByControlType(ControlType.Edit))
+                            .FirstOrDefault(e => { try { return e.Properties.IsPassword.ValueOrDefault; } catch { return false; } });
+                        if (box != null && box.Patterns.Value.IsSupported)
+                        {
+                            box.Patterns.Value.Pattern.SetValue(password);
+                            return true;
+                        }
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+            System.Threading.Thread.Sleep(200);
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Presses <paramref name="key"/> in the first modal dialog that is up, never in the main
+    /// window: the dialog is forced to the foreground and the key is only sent once it really is
+    /// the foreground window (Esc or Enter landing on the main window would act on the document
+    /// or close Scalpel). Holds the foreground gate. False if no dialog took the foreground.
+    /// </summary>
+    public bool PressKeyInDialog(VirtualKeyShort key, int timeoutMs = 5000)
+    {
+        ForegroundGate.Wait();
+        try
+        {
+            for (int waited = 0; waited < timeoutMs; waited += 200)
+            {
+                var d = OpenDialogs().FirstOrDefault();
+                IntPtr h = IntPtr.Zero;
+                try { h = d?.Properties.NativeWindowHandle.ValueOrDefault ?? IntPtr.Zero; } catch { }
+                if (h != IntPtr.Zero)
+                {
+                    ForceForeground(h);
+                    System.Threading.Thread.Sleep(150);
+                    if (GetForegroundWindow() == h)
+                    {
+                        Keyboard.Press(key);
+                        System.Threading.Thread.Sleep(150);
+                        return true;
+                    }
+                }
+                System.Threading.Thread.Sleep(200);
+            }
+            return false;
+        }
+        finally { ForegroundGate.Release(); }
+    }
+
+    /// <summary>
+    /// Invokes a ribbon/QAT button that has no x:Name, by the start of its tooltip (WPF surfaces a
+    /// ToolTip as the UIA HelpText), among the buttons currently on screen.
+    /// </summary>
+    public bool InvokeByHelpText(string helpTextPrefix)
+    {
+        try
+        {
+            var btn = MainWindow.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
+                .FirstOrDefault(e =>
+                {
+                    try
+                    {
+                        return (e.HelpText ?? "").StartsWith(helpTextPrefix, StringComparison.Ordinal)
+                            && !e.Properties.IsOffscreen.ValueOrDefault;
+                    }
+                    catch { return false; }
+                });
+            if (btn == null || !btn.Patterns.Invoke.IsSupported) return false;
+            btn.Patterns.Invoke.Pattern.Invoke();
+            return true;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>Selects (only) the page thumbnail at <paramref name="index"/> in the PageList sidebar.</summary>
+    public bool SelectPage(int index)
+    {
+        try
+        {
+            var list = Find("PageList");
+            if (list == null) return false;
+            var items = list.FindAllChildren(cf => cf.ByControlType(ControlType.ListItem));
+            if (index < 0 || index >= items.Length) return false;
+            var it = items[index];
+            if (!it.Patterns.SelectionItem.IsSupported) return false;
+            it.Patterns.SelectionItem.Pattern.Select();
+            return true;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>Number of page thumbnails in the PageList sidebar (-1 if unreadable).</summary>
+    public int PageListCount()
+    {
+        try
+        {
+            var list = Find("PageList");
+            return list?.FindAllChildren(cf => cf.ByControlType(ControlType.ListItem)).Length ?? -1;
+        }
+        catch { return -1; }
+    }
+
     /// <summary>
     /// Closes the main window through the UIA WindowPattern — the same signal a physical click on
     /// the title-bar Close button sends, so it raises WPF's <c>OnClosing</c> (the per-tab dirty-save

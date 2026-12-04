@@ -983,7 +983,7 @@ public static class TabsSuite
     /// Whether some Scalpel process owns the single-instance mutex (Services/SingleInstance.cs
     /// builds the same name from the user and session).
     /// </summary>
-    private static bool SingleInstanceMutexExists()
+    internal static bool SingleInstanceMutexExists()
     {
         try
         {
