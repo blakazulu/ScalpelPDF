@@ -92,5 +92,12 @@ namespace Scalpel.Tests
             Assert.NotNull(info);
             Assert.Equal("1.7.0", info!.Version);
         }
+
+        [Fact] public void IsTrustedUrl_SiteHttps_True() => Assert.True(UpdateService.IsTrustedUrl("https://scalpel-pdf.netlify.app"));
+        [Fact] public void IsTrustedUrl_Http_False() => Assert.False(UpdateService.IsTrustedUrl("http://scalpel-pdf.netlify.app"));
+        [Fact] public void IsTrustedUrl_OtherHost_False() => Assert.False(UpdateService.IsTrustedUrl("https://example.com/update"));
+        [Fact] public void IsTrustedUrl_LookalikeHost_False() => Assert.False(UpdateService.IsTrustedUrl("https://scalpel-pdf.netlify.app.evil.com/"));
+        [Fact] public void IsTrustedUrl_FileScheme_False() => Assert.False(UpdateService.IsTrustedUrl("file:///C:/Windows/System32/calc.exe"));
+        [Fact] public void IsTrustedUrl_Null_False() => Assert.False(UpdateService.IsTrustedUrl(null));
     }
 }

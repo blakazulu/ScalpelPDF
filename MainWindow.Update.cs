@@ -84,6 +84,7 @@ namespace Scalpel
                 if (_pendingUpdate is { } info)
                 {
                     string url = UpdateService.ResolveUrl(info, App.IsPackaged());
+                    if (!UpdateService.IsTrustedUrl(url)) url = UpdateService.SiteUrl;
                     Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
                 }
             }

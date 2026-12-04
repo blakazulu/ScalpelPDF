@@ -19,6 +19,21 @@ namespace Scalpel.Services
         /// <summary>Fallback when a packaged build has no explicit storeUrl.</summary>
         public const string StoreSearchUrl = "https://apps.microsoft.com/search?query=Scalpel+PDF";
 
+        /// <summary>Built-in website URL, used when the remote one is not trusted.</summary>
+        public const string SiteUrl = "https://scalpel-pdf.netlify.app";
+
+        private static readonly string[] TrustedHosts =
+            { "scalpel-pdf.netlify.app", "apps.microsoft.com", "github.com", "objects.githubusercontent.com" };
+
+        /// <summary>True only for absolute https URLs on a known Scalpel distribution host.</summary>
+        public static bool IsTrustedUrl(string? url)
+        {
+            if (string.IsNullOrWhiteSpace(url)) return false;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var u)) return false;
+            if (u.Scheme != Uri.UriSchemeHttps) return false;
+            return Array.Exists(TrustedHosts, h => string.Equals(h, u.Host, StringComparison.OrdinalIgnoreCase));
+        }
+
         public static readonly TimeSpan CheckInterval = TimeSpan.FromHours(24);
         public const string VersionJsonUrl = "https://scalpel-pdf.netlify.app/version.json";
 

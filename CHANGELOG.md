@@ -15,6 +15,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this
 
 ### Security
 - The single-instance channel only accepts the current Windows user.
+- The update prompt only opens download links on Scalpel's own site, the Microsoft Store, or GitHub; any other link falls back to the Scalpel website.
 
 ### Changed
 - Redaction box placement on rotated pages now goes through a tested helper (`Services/RedactionGeometry.cs`) that uses the page rotation explicitly (no behaviour change). Redacted pages were also checked: no annotations, form fields or document-info metadata survive.
