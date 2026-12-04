@@ -4,6 +4,11 @@ All notable changes to Scalpel are documented here.
 
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- `docs/KILLERPDF-UPSTREAM-1.9.8-ANALYSIS.md`: triage of upstream KillerPDF changes from 1.8.61 to 1.9.8 (engine replacement, redaction, protected files, OCR, tabs, Explorer), with Port, Verify, Idea and Skip verdicts.
+
 ## 2.1.0 - 2026-07-01
 
 ### Added

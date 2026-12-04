@@ -1,0 +1,175 @@
+# KillerPDF upstream analysis: 1.8.61 to 1.9.8
+
+Continues `docs/KILLERPDF-UPSTREAM-1.8.1-ANALYSIS.md` and `docs/KILLERPDF-UPSTREAM-1.8.61-ANALYSIS.md`.
+The reference dump under `docs/github-origin/` is now **v1.9.8** (tag `v1.9.8`, commit `d9ae085`,
+2026-11-28) from <https://github.com/SteveTheKiller/KillerPDF>. It was replaced from that tag; the
+old v1.8.1 copy is gone.
+
+Checked 2026-12-04. Sources: `git log v1.8.61..v1.9.8` (5,405 commits, 3,380 files, +696,787 / -25,042),
+the upstream `CHANGELOG.md` sections for 1.8.70 through 1.9.8, the GitHub release notes, and a grep
+of the Scalpel tree for the areas each change touches.
+
+This is a **release-level** triage. It is not a per-commit verdict list like the 1.8.61 doc. Most
+of the 5,405 commits are UI polish for the new shared design system or are tied to the new engine,
+so they are classified by area below. Individual commits can be pulled from the upstream history
+when a port is started.
+
+---
+
+## 1. Executive summary
+
+| Release | Date | Upstream headline |
+|---|---|---|
+| 1.8.70 | 2026-09-24 | Four-digit version numbers; hardened native loading and release verification; page delete keeps annotations; Form XObject merges |
+| 1.8.71 | 2026-09-26 | CLI for rotate, delete, reorder, blank pages, duplicate, details, search; print orientation from the PDF; installer retry |
+| 1.8.80 | 2026-10-05 | Ukrainian, Norwegian Bokmal, Brazilian Portuguese; detachable tabs; Hebrew save order (#435); large-PDF page-link cost |
+| 1.8.90 / 1.8.91 | 2026-10-14 | Saving, form printing, color picker; packaged theme-picker crash fix; crypto dependency update |
+| 1.9.0 "Overkill" | 2026-10-29 | **Own PDF engine (KillerPDF.Engine) replaces PDFium, Docnet and PdfPig**; permanent redaction; AES-256 protection; signatures and RFC 3161 timestamps; Office export; OCR scan-to-text; forms; automation |
+| 1.9.1 | 2026-10-31 | Redaction hardening; protected-file handling; edits kept through saves and exports; paragraph editing; damaged-PDF recovery |
+| 1.9.2 | 2026-11-02 | Follows the owner's limits when saving, printing and exporting; editing recognized text on scans; reverse and binding-edge printing |
+| 1.9.3 | 2026-11-15 | Native EPUB and DjVu reading; picture extraction; faster large PDFs; one-step page delete |
+| 1.9.4 | 2026-11-15 | Rasterize Region removes the text inside the box; printing a turned page no longer crashes |
+| 1.9.5 | 2026-11-20 | Trash Polka theme; merge dialog; moving tabs between windows; session restore; EPUB export; PDF/UA validation; security round |
+| 1.9.6 | 2026-11-24 | Swedish, Korean; interface refinements |
+| 1.9.7 | 2026-11-27 | Redesigned document tabs; context cards for marks, comments and form fields; Explorer open handler fixes (#513); temp cleanup |
+| 1.9.8 | 2026-11-28 | "Quick bugfix" release: App Settings window; OCR threshold fixes for gray scans; tab and temp-copy cleanup (#495); Clear all Data |
+
+### Structural notes
+
+- **The engine changed completely.** Scalpel renders with PDFium (Docnet) and extracts text with
+  PdfPig. Upstream dropped all three for `KillerPDF.Engine`. Most engine-level fixes (font
+  handling, JBIG2, JPEG 2000, transparency, CMYK, cross-reference repair) therefore have no code
+  to port. Only the **behaviour** can be copied, and only where Scalpel's own pipeline has the
+  same bug. Each one is checked against the Scalpel tree in section 3.
+- Upstream targets **.NET 10**. Scalpel targets **.NET Framework 4.8**. Anything that depends on
+  the engine or on newer framework APIs is not portable as code.
+- Upstream's document tabs were redesigned twice in this range (1.9.7 and 1.9.8). Scalpel's tabs
+  are their own live-session design (`MainWindow.Tabs.cs`, `DocumentSession`), so upstream's tab
+  visuals are not a port target. Its tab lifecycle fixes (#495 temp copies, closing inactive tabs,
+  session restore) are.
+- Upstream's UI is now a **shared "Killer Tools" design family** (Killer Sans, shared palette,
+  shared menus and dialogs). Scalpel has its own "Clinical" ribbon design. Do not port the family
+  styling. Only the behaviours behind it (dialog defaults, Esc/Enter handling, focus) are candidates.
+- Upstream's **Office, EPUB, DjVu, TWAIN and Explorer/Outlook preview** features rely on the new
+  engine and on Windows components. They are listed as not transferable unless a separate feature
+  decision is made.
+
+---
+
+## 2. Verdict legend
+
+| Verdict | Meaning |
+|---|---|
+| **Port** | The same bug or gap exists in Scalpel's tree, and the fix is independent of the engine. |
+| **Verify** | Scalpel has the code path, but it is unknown whether it has the same defect. Check before porting. |
+| **Idea** | A new feature that fits Scalpel's scope. Needs a product decision. |
+| **Skip** | Engine-only, .NET 10-only, shared-family styling, or outside Scalpel's scope. |
+
+---
+
+## 3. Items mapped to Scalpel
+
+### 3.1 Redaction (1.9.0, 1.9.1, 1.9.4)
+
+Scalpel has `Services/RedactionService.cs` and `Services/ContentTextRemover.cs`, and the Tools menu
+has a Redact entry.
+
+| Upstream change | Verdict | Note |
+|---|---|---|
+| 1.9.1: redaction removes covered vector content and sensitive descriptions; refuses output when form values or descriptions cannot be safely removed | **Verify** | Check whether Scalpel's redaction leaves text in form field values, annotation contents, and XMP or document-info descriptions. |
+| 1.9.1: marks survive page edits and Undo | **Verify** | Scalpel keeps redaction marks as overlays until save. Check what happens after a page move or delete. |
+| 1.9.4: Rasterize Region removes the text inside the box | **Verify** | Scalpel has a `Rasterize` path in `PdfCompressionService` and page rasterization in `DocnetPageRasterizer`. Check whether a region rasterize leaves the underlying text extractable. |
+
+### 3.2 Protected files and owner permissions (1.9.1, 1.9.2)
+
+Scalpel's open path reads encrypted files through PdfSharpCore and decrypts to a temp copy.
+
+| Upstream change | Verdict | Note |
+|---|---|---|
+| 1.9.2: follows the owner's limits when saving, printing and exporting (a user-password-only open applies the permissions; the owner password lifts them) | **Verify** | Scalpel's `PdfEncryptionService` and `PdfSaveGuard` are involved. Check that a permissions-restricted file cannot be saved, printed or exported by Scalpel without the owner password. |
+| 1.9.1: protected-file handling; protected PDFs request their password and decrypt readable content | **Verify** | Compare with Scalpel's Modify, ReadOnly, Import-copy and PDFium fallback chain. |
+| 1.8.91 and 1.9.5: security round (crypto dependency update, forwarded-open restrictions, installer folder checks) | **Verify** | Scalpel's single-instance pipe (`SingleInstance.cs`) forwards command lines. Check that it is limited to the same Windows account. |
+
+### 3.3 Saving, edits and undo (1.8.70, 1.8.80, 1.9.1, 1.9.2)
+
+| Upstream change | Verdict | Note |
+|---|---|---|
+| 1.8.70: page delete keeps annotations on retained pages | **Verify** | Scalpel's `PageSelection` and `SaveAnnotations` flow. Check annotations on pages after a deleted page. |
+| 1.8.80: Hebrew letter order preserved when saving text placed on a PDF (#435) | **Port** | Scalpel has `BidiReorder` and the burn-in path `DrawTextRun`. The upstream symptom (Hebrew with numbers or Latin words in the wrong order) is worth a test in `MultilingualPdfTests`. |
+| 1.9.2: lets the user edit recognized text on scans | **Idea** | Scalpel OCR writes an invisible text layer. Editing it would be a new feature. |
+| 1.9.1: edits kept through saves and exports | **Verify** | Check Scalpel's "unsaved annotations survive export" behaviour across Save As and Extract Pages. |
+
+### 3.4 OCR (1.9.0, 1.9.8)
+
+Scalpel has `OcrService`, `TesseractCliOcrEngine` and `OcrAssets`.
+
+| Upstream change | Verdict | Note |
+|---|---|---|
+| 1.9.8: OCR sets its thresholds locally so a gray scan on a white page reads | **Verify** | Check Scalpel's binarization or threshold settings in `OcrService`. |
+| 1.9.8: a sharp scan keeps its detail when a low-resolution background is the page's largest image | **Verify** | Relevant if Scalpel picks the largest image on a page for rasterization. |
+| 1.9.8: OCR near the source resolution so pasted spreadsheets read whole columns | **Verify** | Check `RecognizeRegionText` (OCR Region). Its render resolution may be too low for dense columns. |
+| 1.9.0: OCR checks installed languages and keeps the Tesseract fallback for invalid models | **Verify** | Check `OcrAssets` language checks. Relevant to the OCR installer bundle TODO in memory. |
+
+### 3.5 Tabs and temp files (1.8.80, 1.9.1, 1.9.7, 1.9.8)
+
+Scalpel already deletes per-tab temp files on close (`App.ReleaseTempFiles(owner)`).
+
+| Upstream change | Verdict | Note |
+|---|---|---|
+| 1.9.8 (#495): closing a window releases its tabs' temp copies; a saved tab keeps at most two; a finished save deletes its temp copies at once | **Verify** | Check Scalpel's temp handling after Save. Scalpel's per-session release already covers close; check the save path. |
+| 1.8.80: closing inactive tabs keeps the active document and sidebar | **Verify** | Check `CloseMany` for the active-tab selection. |
+| 1.9.5: session restore | **Verify** | Scalpel already has `TryRestoreOpenTabs()` and deferred tabs. Compare behaviour for a restored tab whose file has moved. |
+| 1.9.5: moving tabs between windows | **Idea** | Scalpel is single-window. Not a port. |
+| 1.9.1 and 1.9.8: a tab that has not loaded opens its document when dragged | **Verify** | Scalpel has deferred tabs. Check drag-out of a deferred tab. |
+
+### 3.6 Explorer, command line and installer (1.8.71, 1.9.7, 1.9.8)
+
+| Upstream change | Verdict | Note |
+|---|---|---|
+| 1.9.7 (#513): Explorer hands the whole selection and its Shift state through a DelegateExecute handler | **Verify** | Scalpel is registered as a `.pdf` handler through the manifest or installer. Check how it receives multi-selection. |
+| 1.9.7: clears week-old Explorer zip copies from temp at startup | **Verify** | Scalpel's `CleanupStaleTemps` is PID-aware. Check that no equivalent file is missed. |
+| 1.8.71: CLI commands for rotate, delete, reorder, blank pages, duplicate, details, search | **Idea** | Scalpel has no CLI. A CLI would be a new feature. |
+| 1.9.0: batch and CLI workflows report bad usage with exit code 2 | **Skip** | Only relevant if a CLI is added. |
+| 1.8.71: installer retries when Windows keeps the old files open | **Verify** | Scalpel's uninstall and deferred directory wipe (`Installer.cs`) is the equivalent. Check the update path. |
+| 1.9.5 and 1.9.1: update helpers run only from Windows' own module folder; an update installs only a verified signed release | **Verify** | Scalpel's `Update.cs` checks the download. Compare with upstream's checksum and signature rules in the 1.9.5 release notes (CHANGELOG `Security`). |
+
+### 3.7 Theme, UI and dialog behaviour (1.8.90, 1.8.91, 1.9.4 to 1.9.8)
+
+Scalpel has its own "Clinical" ribbon and themes. Visual changes are **Skip**. Behaviour fixes
+are candidates.
+
+| Upstream change | Verdict | Note |
+|---|---|---|
+| 1.8.91: crash when opening the theme picker in the packaged app | **Verify** | Check Scalpel's `ThemeManager` in the MSIX build. |
+| 1.9.8: safe-default prompts put the accent on the safe answer and paint the destructive one red | **Idea** | Scalpel's `ScalpelDialog`. Small, but a design decision, so present it first. |
+| 1.9.8: Esc and Enter in choice prompts | **Verify** | Check `ScalpelDialog` key handling. |
+| 1.9.7: Insert Pages keeps its Before or After choice; pages name pictures the source left out | **Skip** | Scalpel has no Insert Pages from another file in this form. |
+| 1.9.4: the tool menu floats over the page | **Skip** | Scalpel uses the ribbon. |
+| 1.9.5: session restore, status bar and Trash Polka theme | **Skip** | Theme is a design decision. |
+
+### 3.8 Engine-only work (not transferable)
+
+These depend on `KillerPDF.Engine` and have no Scalpel equivalent to fix:
+
+- Rendering and font fixes: truncated rendering, JPEG 2000 (CoreJ2K), JBIG2, CCITT, Type 3, CFF,
+  CJK fonts, transparency groups, CMYK and spot inks, XFA form conversion.
+- Cross-reference repair and incremental-save rebuild (1.9.0 to 1.9.2). Scalpel's equivalent is
+  `PdfSaveGuard` and `PdfReopen`. Check those for the same symptoms, but the code does not port.
+- Engine-level PDF/UA validation, accessibility review, Office and EPUB/DjVu reading and export.
+- Upstream's HDR and Advanced Color presenter (1.9.7).
+
+### 3.9 Ideas that need a product decision
+
+- Editing recognized text on scans (1.9.2).
+- Paragraph editing with a resizable box (1.9.1). Scalpel has text-edit overlays; check for overlap.
+- Find and Replace (1.9.0).
+- Reading EPUB and DjVu, and EPUB export (1.9.3, 1.9.5). Not in Scalpel's scope today.
+- A CLI (1.8.71). Would also need a headless build path.
+
+---
+
+## 4. Next steps
+
+1. Work the **Port** items first: the Hebrew save order (3.3), then the Verify items in redaction (3.1) and protected files (3.2), since those are security-relevant.
+2. Each Verify item needs a reproduction in a test or the E2E harness before it is marked as a bug. Ask before running the E2E suite (see memory).
+3. Ideas go to the user for a decision. Nothing in section 3.9 should be started without one.
