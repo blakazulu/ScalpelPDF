@@ -98,6 +98,48 @@ namespace Scalpel.Tests
             finally { if (File.Exists(path)) File.Delete(path); }
         }
 
+        [Theory]
+        [InlineData("שלום abc 123")]
+        [InlineData("מחיר USD 50 כולל")]
+        [InlineData("מחיר 50 כולל")]
+        public void MixedHebrewDigitsLatin_ReadsBackInLogicalOrder(string logical)
+        {
+            // Burn through the save pipeline (ScriptRuns.ToVisual -> per-font segments, each drawn
+            // left to right as DrawTextRun does), extract with PdfPig, rebuild with JoinWordsLogical.
+            // Note "shalom 123 abc" is not a round-trip case: UAX #9 shows it as "abc 123 shalom",
+            // the same picture as "shalom abc 123" (digits after a Latin word are Latin), so the
+            // saved page cannot tell the two apart and the extractor reads the second form.
+            EnsureFonts();
+            var resolver = PdfFontResolver.Instance;
+            bool Covers(string fam, int cp) =>
+                resolver.TryGetExactFontBytes(fam, false, false, out var b) && TrueTypeCmap.CoversCodepoint(b, cp);
+
+            string path = Path.Combine(Path.GetTempPath(), $"scalpel_mixed_{Guid.NewGuid():N}.pdf");
+            try
+            {
+                using (var doc = new PdfSharpCore.Pdf.PdfDocument())
+                {
+                    var page = doc.AddPage();
+                    using var gfx = XGraphics.FromPdfPage(page);
+                    var segs = ScriptRuns.Split(ScriptRuns.ToVisual(logical), "Noto Sans Hebrew", Covers);
+                    double x = 100;
+                    foreach (var (text, family) in segs)
+                    {
+                        var font = new XFont(family, 24);
+                        gfx.DrawString(text, font, XBrushes.Black, new XPoint(x, 100));
+                        x += gfx.MeasureString(text, font).Width;
+                    }
+                    doc.Save(path);
+                }
+
+                using var pdf = PigDocument.Open(path);
+                var words = pdf.GetPages().SelectMany(p => p.GetWords())
+                    .Select(w => (w.Text, w.BoundingBox.Left)).ToList();
+                Assert.Equal(logical, BidiReorder.JoinWordsLogical(words));
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+        }
+
         [Fact]
         public void MultilingualSamplePdf_AllScriptsEmbed_AndRenderGlyphs()
         {

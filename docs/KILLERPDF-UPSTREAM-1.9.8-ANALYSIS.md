@@ -95,7 +95,7 @@ Scalpel's open path reads encrypted files through PdfSharpCore and decrypts to a
 | Upstream change | Verdict | Note |
 |---|---|---|
 | 1.8.70: page delete keeps annotations on retained pages | **Verify** | Scalpel's `PageSelection` and `SaveAnnotations` flow. Check annotations on pages after a deleted page. |
-| 1.8.80: Hebrew letter order preserved when saving text placed on a PDF (#435) | **Port** | Scalpel has `BidiReorder` and the burn-in path `DrawTextRun`. The upstream symptom (Hebrew with numbers or Latin words in the wrong order) is worth a test in `MultilingualPdfTests`. |
+| 1.8.80: Hebrew letter order preserved when saving text placed on a PDF (#435) | **Port - done (Task 8)** | Tests showed `BidiReorder.ToVisual` was affected: "shalom 123 abc" saved as "123 abc shalom" (the number and the English word swapped places), and brackets around Hebrew were not mirrored. Rewritten to follow the UAX #9 rules (W4, W5, W7, N1, N2, L2, L4). Covered by `BidiReorderTests` and `MultilingualPdfTests`. |
 | 1.9.2: lets the user edit recognized text on scans | **Idea** | Scalpel OCR writes an invisible text layer. Editing it would be a new feature. |
 | 1.9.1: edits kept through saves and exports | **Verify** | Check Scalpel's "unsaved annotations survive export" behaviour across Save As and Extract Pages. |
 

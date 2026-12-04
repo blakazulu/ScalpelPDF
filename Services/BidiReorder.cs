@@ -74,6 +74,14 @@ namespace Scalpel.Services
             return new string(a);
         }
 
+        /// <summary>
+        /// Logical -> visual (left-to-right glyph) order for an RTL paragraph, following the
+        /// UAX #9 rules that matter for Hebrew/Arabic text with numbers, Latin words and brackets:
+        /// W4/W5 (a separator or currency/percent sign inside a number stays with it), W7 (digits
+        /// after a Latin letter are Latin), N1/N2 (neutrals between like directions take that
+        /// direction, else the base RTL; a digit counts as RTL for this), I1/I2 (levels), L2
+        /// (reverse by level) and L4 (brackets at an odd level are mirrored).
+        /// </summary>
         public static string ToVisual(string? logical)
         {
             if (string.IsNullOrEmpty(logical)) return logical ?? "";
@@ -82,67 +90,103 @@ namespace Scalpel.Services
                 if (!ContainsRtl(logical)) return logical!;
                 int n = logical!.Length;
 
-                // Raw class: 'R' Hebrew, 'L' strong-LTR letter, 'E' digit, 'N' neutral.
-                char[] raw = new char[n];
+                // Types: 'R' RTL letter, 'L' other letter, 'E' digit (EN), 'N' neutral.
+                char[] t = new char[n];
                 for (int i = 0; i < n; i++)
                 {
                     char c = logical[i];
-                    if (IsRtl(c)) raw[i] = 'R';
-                    else if (char.IsDigit(c)) raw[i] = 'E';
-                    else if (char.IsLetter(c)) raw[i] = 'L';
-                    else raw[i] = 'N';
+                    if (IsRtl(c)) t[i] = 'R';
+                    else if (char.IsDigit(c)) t[i] = 'E';
+                    else if (char.IsLetter(c)) t[i] = 'L';
+                    else t[i] = 'N';
                 }
 
-                // Resolved direction: 'R' or 'L' (digits order LTR -> 'L'). Neutrals adopt
-                // a shared neighbour direction, else base (RTL).
-                char[] res = new char[n];
+                // W4: a lone separator between two digits belongs to the number.
+                for (int i = 1; i < n - 1; i++)
+                    if (t[i] == 'N' && t[i - 1] == 'E' && t[i + 1] == 'E' && IsNumberSeparator(logical[i]))
+                        t[i] = 'E';
+                // W5: currency/percent signs next to a digit belong to the number.
                 for (int i = 0; i < n; i++)
                 {
-                    if (raw[i] == 'R') res[i] = 'R';
-                    else if (raw[i] == 'L' || raw[i] == 'E') res[i] = 'L';
-                    else
+                    if (t[i] != 'N' || !IsNumberTerminator(logical[i])) continue;
+                    int a = i, z = i;
+                    while (z + 1 < n && t[z + 1] == 'N' && IsNumberTerminator(logical[z + 1])) z++;
+                    bool touches = (a > 0 && t[a - 1] == 'E') || (z + 1 < n && t[z + 1] == 'E');
+                    if (touches) for (int k = a; k <= z; k++) t[k] = 'E';
+                    i = z;
+                }
+                // W7: a digit whose nearest strong letter before it is Latin is Latin (start = RTL).
+                char lastStrong = 'R';
+                for (int i = 0; i < n; i++)
+                {
+                    if (t[i] == 'R' || t[i] == 'L') lastStrong = t[i];
+                    else if (t[i] == 'E' && lastStrong == 'L') t[i] = 'L';
+                }
+
+                // N1/N2: a run of neutrals takes the direction both neighbours share (digits count
+                // as RTL; text edges count as the RTL base), otherwise the base direction.
+                int[] level = new int[n];
+                for (int i = 0; i < n; i++)
+                {
+                    if (t[i] == 'R') level[i] = 1;
+                    else if (t[i] == 'L' || t[i] == 'E') level[i] = 2;
+                }
+                for (int i = 0; i < n;)
+                {
+                    if (t[i] != 'N') { i++; continue; }
+                    int z = i;
+                    while (z + 1 < n && t[z + 1] == 'N') z++;
+                    char before = i == 0 ? 'R' : (t[i - 1] == 'L' ? 'L' : 'R');
+                    char after = z == n - 1 ? 'R' : (t[z + 1] == 'L' ? 'L' : 'R');
+                    int lv = before == after && before == 'L' ? 2 : 1;
+                    for (int k = i; k <= z; k++) level[k] = lv;
+                    i = z + 1;
+                }
+
+                // L2: from the highest level down to level 1, reverse every run at or above it.
+                int[] order = new int[n];
+                for (int i = 0; i < n; i++) order[i] = i;
+                int max = 0;
+                foreach (int lv in level) if (lv > max) max = lv;
+                for (int lv = max; lv >= 1; lv--)
+                {
+                    for (int i = 0; i < n;)
                     {
-                        char left = NearestStrong(raw, i, -1);
-                        char right = NearestStrong(raw, i, +1);
-                        res[i] = (left != '\0' && left == right) ? left : 'R';
+                        if (level[order[i]] < lv) { i++; continue; }
+                        int z = i;
+                        while (z + 1 < n && level[order[z + 1]] >= lv) z++;
+                        System.Array.Reverse(order, i, z - i + 1);
+                        i = z + 1;
                     }
                 }
 
-                // Build maximal same-direction runs in logical order.
-                var runs = new List<(char Dir, int Start, int Len)>();
-                int s = 0;
-                while (s < n)
-                {
-                    int e = s + 1;
-                    while (e < n && res[e] == res[s]) e++;
-                    runs.Add((res[s], s, e - s));
-                    s = e;
-                }
-
-                // Base RTL: emit runs right-to-left; reverse chars in R runs, keep L runs.
                 var sb = new StringBuilder(n);
-                for (int r = runs.Count - 1; r >= 0; r--)
+                foreach (int idx in order)
                 {
-                    var run = runs[r];
-                    if (run.Dir == 'R')
-                        for (int i = run.Start + run.Len - 1; i >= run.Start; i--) sb.Append(logical[i]);
-                    else
-                        for (int i = run.Start; i < run.Start + run.Len; i++) sb.Append(logical[i]);
+                    char c = logical[idx];
+                    sb.Append(level[idx] % 2 == 1 ? Mirror(c) : c);   // L4
                 }
                 return sb.ToString();
             }
             catch { return logical!; }
         }
 
-        private static char NearestStrong(char[] raw, int from, int dir)
+        private static bool IsNumberSeparator(char c) => c is ',' or '.' or ':' or '/' or '+' or '-' or ' ';
+
+        private static bool IsNumberTerminator(char c)
+            => c is '#' or '$' or '%' or '¢' or '£' or '¤' or '¥' or '°' or '±'
+                or '₪' or '€' or '‰';
+
+        /// <summary>The mirrored glyph for a paired bracket (rule L4); other characters unchanged.</summary>
+        private static char Mirror(char c) => c switch
         {
-            for (int i = from + dir; i >= 0 && i < raw.Length; i += dir)
-            {
-                if (raw[i] == 'R') return 'R';
-                if (raw[i] == 'L' || raw[i] == 'E') return 'L';
-            }
-            return '\0';
-        }
+            '(' => ')', ')' => '(',
+            '[' => ']', ']' => '[',
+            '{' => '}', '}' => '{',
+            '<' => '>', '>' => '<',
+            '«' => '»', '»' => '«',
+            _ => c,
+        };
 
         // RTL scripts: Hebrew (U+0590-05FF) + Hebrew presentation forms (U+FB1D-FB4F);
         // Arabic (U+0600-06FF), Arabic Supplement (U+0750-077F), and Arabic presentation

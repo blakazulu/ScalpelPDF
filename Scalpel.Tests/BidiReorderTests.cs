@@ -67,6 +67,73 @@ namespace Scalpel.Tests
             Assert.Equal("42 " + ShalomVisual, BidiReorder.ToVisual(Shalom + " 42"));
         }
 
+        // --- Mixed Hebrew + digits + Latin (UAX #9, RTL paragraph, base level 1) ---------------
+        private const string Mechir = "מחיר";        // "price"  (mem het yod resh)
+        private const string MechirVisual = "ריחמ";
+        private const string Kolel = "כולל";         // "included" (kaf vav lamed lamed)
+        private const string KolelVisual = "ללוכ";
+
+        [Fact]
+        public void ToVisual_HebrewDigitsThenLatin()
+        {
+            // Logical "shalom 123 abc". UAX #9: shalom = R (level 1). "123" follows a strong R, so
+            // it stays EN (level 2). "abc" = L (level 2). The space between shalom and 123 sits
+            // between R and EN (EN counts as R for N1) -> R, level 1. The space between 123 and
+            // abc sits between EN (as R) and L -> disagree -> embedding direction R, level 1.
+            // Levels: shalom 1 | sp 1 | 123 2 | sp 1 | abc 2. L2 reverses the whole line at level 1
+            // (the level-2 runs "123" and "abc" are each reversed twice, i.e. keep their order):
+            //   abc, sp, 123, sp, reversed shalom   => reading right-to-left: shalom 123 abc.
+            Assert.Equal("abc 123 " + ShalomVisual, BidiReorder.ToVisual(Shalom + " 123 abc"));
+        }
+
+        [Fact]
+        public void ToVisual_LatinInsideHebrew()
+        {
+            // Logical "mechir USD 50 kolel". mechir = R (1). "USD" = L (2). "50" follows strong L,
+            // so W7 turns it into L (2) and "USD 50" is one level-2 run. The spaces next to the
+            // Hebrew words sit between R and L -> R (1). Levels: mechir 1 | sp 1 | USD 2 | sp 2 |
+            // 50 2 | sp 1 | kolel 1. L2 reverses the line, then re-reverses the level-2 run
+            // "USD 50" to keep it left-to-right: reversed kolel, sp, "USD 50", sp, reversed mechir.
+            Assert.Equal(KolelVisual + " USD 50 " + MechirVisual,
+                BidiReorder.ToVisual(Mechir + " USD 50 " + Kolel));
+        }
+
+        [Fact]
+        public void ToVisual_NumberBetweenHebrewWords_ReadsRightToLeft()
+        {
+            // Logical "mechir 50 kolel": 50 follows R so it stays EN (level 2); the spaces between
+            // R and EN resolve to R (1). Visual (L2): reversed kolel, sp, "50", sp, reversed mechir.
+            Assert.Equal(KolelVisual + " 50 " + MechirVisual, BidiReorder.ToVisual(Mechir + " 50 " + Kolel));
+        }
+
+        [Fact]
+        public void ToVisual_NumberWithSeparator_StaysTogether()
+        {
+            // W4: a comma or period between two digits is part of the number ("1,000"; "3.14"),
+            // so it stays EN (level 2) and the number keeps its order.
+            Assert.Equal("1,000 " + ShalomVisual, BidiReorder.ToVisual(Shalom + " 1,000"));
+            Assert.Equal("3.14 " + ShalomVisual, BidiReorder.ToVisual(Shalom + " 3.14"));
+        }
+
+        [Fact]
+        public void ToVisual_ParenthesesMirror()
+        {
+            // Logical "(shalom)". Both brackets sit between sos (R) and R -> R, level 1, and the
+            // whole line is reversed. Rule L4 mirrors a bracket at an odd level: the logical "("
+            // lands on the right and is drawn as ")", the logical ")" lands on the left and is
+            // drawn as "(". Visual left-to-right: "(" + reversed shalom + ")".
+            Assert.Equal("(" + ShalomVisual + ")", BidiReorder.ToVisual("(" + Shalom + ")"));
+        }
+
+        [Fact]
+        public void ToVisual_ParenthesesAroundLatin_MirroredAndLatinForward()
+        {
+            // Logical "shalom (abc)". "(" is between R and L -> R (1), ")" between L and eos (R)
+            // -> R (1), "abc" L (2). Line reversed: ")" mirrored to "(" first, then "abc", then
+            // "(" mirrored to ")" , sp, reversed shalom => "(abc) " + reversed shalom.
+            Assert.Equal("(abc) " + ShalomVisual, BidiReorder.ToVisual(Shalom + " (abc)"));
+        }
+
         // --- Arabic ---------------------------------------------------------
         // salam = U+0633 U+0644 U+0627 U+0645 (logical: seen lam alef meem)
         private const string Salam = "\u0633\u0644\u0627\u0645";
