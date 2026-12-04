@@ -17,6 +17,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this
 - Hebrew text mixed with numbers or English words keeps its order when saved.
 - Pressing Enter on a save prompt now saves instead of discarding your changes. Enter on a Yes/No question picks Yes, except where Yes is destructive (delete pages, remove password, opt in to update checks), where it still picks No.
 - Dialog buttons (OK, Cancel, Yes, No) are now translated in all nine languages instead of always English.
+- A restored tab whose file was moved now closes with a single short message.
 
 ### Security
 - The single-instance channel only accepts the current Windows user.

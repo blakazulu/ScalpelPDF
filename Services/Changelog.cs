@@ -20,6 +20,7 @@ namespace Scalpel.Services
                 "Fixed: Hebrew text mixed with numbers or English words keeps its order when saved.",
                 "Fixed: pressing Enter on a save prompt now saves instead of discarding your changes. Dialog buttons (OK, Cancel, Yes, No) are now translated into your language.",
                 "Fixed: OCR reads gray or low-contrast scans more reliably and tells you when a language pack is missing.",
+                "Fixed: a restored tab whose file was moved now closes with a single short message.",
             }),
             new Release("2.2.1", "September 2026", new[]
             {

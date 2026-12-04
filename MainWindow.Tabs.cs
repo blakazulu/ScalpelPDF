@@ -386,6 +386,16 @@ namespace Scalpel
             BeginTabOp();
             try
             {
+                // A file moved or deleted since launch: say so once (toast), not also with the
+                // modal "failed to open" dialog the normal open path would raise.
+                bool missing = false;
+                try { missing = !System.IO.File.Exists(path); } catch { }
+                if (missing)
+                {
+                    try { Scalpel.Services.Logger.Warn("File", "tab.deferred_missing", "Restored tab file is missing", new { path }); } catch { }
+                    ShowToast(string.Format(Loc("Str_Tab_DeferredFailed"), System.IO.Path.GetFileName(path)));
+                    return false;
+                }
                 OpenFile(path);
                 if (s.Doc is null)
                 {
