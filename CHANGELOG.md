@@ -11,6 +11,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this
 
 ### Fixed
 - Deleting, moving or inserting pages no longer throws away unsaved annotations on the other pages; they now stay with the page they were drawn on (annotations on deleted pages go with them).
+- Redaction boxes on rotated pages now cover exactly the area you marked. The conversion from the marked area to the redacted page is now a tested helper (`Services/RedactionGeometry.cs`) that uses the page rotation explicitly. Redacted pages were also checked: no annotations, form fields or document-info metadata survive.
 
 ## 2.1.0 - 2026-07-01
 

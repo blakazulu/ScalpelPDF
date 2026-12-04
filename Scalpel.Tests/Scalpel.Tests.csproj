@@ -90,6 +90,7 @@
     <Compile Include="..\Services\LastFolders.cs" Link="Services\LastFolders.cs" />
     <Compile Include="..\Services\BurnRotation.cs" Link="Services\BurnRotation.cs" />
     <Compile Include="..\Services\PageSpaceMap.cs" Link="Services\PageSpaceMap.cs" />
+    <Compile Include="..\Services\RedactionGeometry.cs" Link="Services\RedactionGeometry.cs" />
     <Compile Include="..\Services\ContentTextRemover.cs" Link="Services\ContentTextRemover.cs" />
     <Compile Include="..\Services\PdfToUnicodeMap.cs" Link="Services\PdfToUnicodeMap.cs" />
     <Compile Include="..\Services\AnnotationRenderPolicy.cs" Link="Services\AnnotationRenderPolicy.cs" />

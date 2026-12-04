@@ -1210,16 +1210,21 @@ namespace Scalpel
                 int pageIdx = kvp.Key;
                 if (pageIdx >= _doc!.PageCount) continue;
                 if (!_renderDims.TryGetValue(pageIdx, out var dims) || dims.w <= 0 || dims.h <= 0) continue;
-                double sx = _doc.Pages[pageIdx].Width.Point / dims.w;
-                double sy = _doc.Pages[pageIdx].Height.Point / dims.h;
+                // The marks are on the rotated canvas; RedactionService paints on the rotated view
+                // of the page. Convert from the unrotated MediaBox size plus the page's rotation
+                // instead of trusting PdfSharpCore's Width/Height to be rotation-aware.
+                var mb = _doc.Pages[pageIdx].MediaBox;
+                double mediaW = Math.Abs(mb.Width), mediaH = Math.Abs(mb.Height);
+                if (mediaW <= 0 || mediaH <= 0)
+                {
+                    mediaW = _doc.Pages[pageIdx].Width.Point;
+                    mediaH = _doc.Pages[pageIdx].Height.Point;
+                }
+                int rotation = RotationOf(pageIdx);
                 foreach (var ann in kvp.Value)
                     if (ann is HighlightAnnotation ha)
-                        rects.Add(new RedactRect
-                        {
-                            PageIndex = pageIdx,
-                            XPt = ha.Bounds.X * sx, YPt = ha.Bounds.Y * sy,
-                            WidthPt = ha.Bounds.Width * sx, HeightPt = ha.Bounds.Height * sy,
-                        });
+                        rects.Add(Scalpel.Services.RedactionGeometry.FromCanvas(
+                            pageIdx, ha.Bounds, dims.w, dims.h, mediaW, mediaH, rotation));
             }
 
             if (rects.Count == 0)

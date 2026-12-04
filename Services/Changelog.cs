@@ -15,6 +15,7 @@ namespace Scalpel.Services
             new Release("2.2.2", "December 2026", new[]
             {
                 "Fixed: deleting, moving or inserting pages no longer throws away unsaved annotations on the other pages. They now stay with the page they were drawn on.",
+                "Fixed: redaction boxes on rotated pages now cover exactly the area you marked.",
             }),
             new Release("2.2.1", "September 2026", new[]
             {

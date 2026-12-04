@@ -146,6 +146,85 @@ namespace Scalpel.Tests
             finally { Cleanup(input, output); }
         }
 
+        // A page carrying a free-text annotation and a form field, plus document-info metadata.
+        private static string MakeAnnotatedPdf()
+        {
+            EnsureResolver();
+            string path = Path.Combine(Path.GetTempPath(), $"scalpel_redact_ann_{Guid.NewGuid():N}.pdf");
+            using var doc = new PdfDocument();
+            doc.Info.Title = "secret";
+            doc.Info.Author = "secret author";
+            var page = doc.AddPage();
+            page.Width = XUnit.FromPoint(612);
+            page.Height = XUnit.FromPoint(792);
+            using (var gfx = XGraphics.FromPdfPage(page))
+                gfx.DrawString("TOPSECRET", new XFont("Arial", 24), XBrushes.Black, new XPoint(72, 100));
+
+            var note = new PdfDictionary(doc);
+            note.Elements.SetName("/Type", "/Annot");
+            note.Elements.SetName("/Subtype", "/Text");
+            note.Elements.SetString("/Contents", "secret note");
+            note.Elements.SetRectangle("/Rect", new PdfRectangle(new XRect(72, 72, 20, 20)));
+            var widget = new PdfDictionary(doc);
+            widget.Elements.SetName("/Type", "/Annot");
+            widget.Elements.SetName("/Subtype", "/Widget");
+            widget.Elements.SetName("/FT", "/Tx");
+            widget.Elements.SetString("/V", "secret value");
+            widget.Elements.SetRectangle("/Rect", new PdfRectangle(new XRect(72, 200, 100, 20)));
+            var annots = new PdfArray(doc);
+            doc.Internals.AddObject(note);
+            doc.Internals.AddObject(widget);
+            annots.Elements.Add(note.Reference);
+            annots.Elements.Add(widget.Reference);
+            page.Elements["/Annots"] = annots;
+            doc.Save(path);
+            return path;
+        }
+
+        [Fact]
+        public void Redact_RedactedPage_HasNoAnnotationsOrWidgets()
+        {
+            string input = MakeAnnotatedPdf();
+            string output = Path.Combine(Path.GetTempPath(), $"scalpel_redact_out_{Guid.NewGuid():N}.pdf");
+            try
+            {
+                using (var check = PdfReader.Open(input, PdfDocumentOpenMode.Import))
+                    Assert.True(check.Pages[0].Elements.ContainsKey("/Annots")); // sanity: input has them
+
+                RedactionService.Redact(input, new FakeRasterizer(1), new[]
+                {
+                    new RedactRect { PageIndex = 0, XPt = 72, YPt = 80, WidthPt = 200, HeightPt = 40 },
+                }, output);
+
+                using var doc = PdfReader.Open(output, PdfDocumentOpenMode.ReadOnly);
+                Assert.False(doc.Pages[0].Elements.ContainsKey("/Annots"));
+                Assert.False(doc.Internals.Catalog.Elements.ContainsKey("/AcroForm"));
+                Assert.DoesNotContain("secret note", File.ReadAllText(output, System.Text.Encoding.GetEncoding(28591)));
+                Assert.DoesNotContain("secret value", File.ReadAllText(output, System.Text.Encoding.GetEncoding(28591)));
+            }
+            finally { Cleanup(input, output); }
+        }
+
+        [Fact]
+        public void Redact_OutputHasNoInfoMetadata()
+        {
+            string input = MakeAnnotatedPdf();
+            string output = Path.Combine(Path.GetTempPath(), $"scalpel_redact_out_{Guid.NewGuid():N}.pdf");
+            try
+            {
+                RedactionService.Redact(input, new FakeRasterizer(1), new[]
+                {
+                    new RedactRect { PageIndex = 0, XPt = 72, YPt = 80, WidthPt = 200, HeightPt = 40 },
+                }, output);
+
+                using var doc = PdfReader.Open(output, PdfDocumentOpenMode.ReadOnly);
+                Assert.True(string.IsNullOrEmpty(doc.Info.Title));
+                Assert.True(string.IsNullOrEmpty(doc.Info.Author));
+                Assert.DoesNotContain("secret", File.ReadAllText(output, System.Text.Encoding.GetEncoding(28591)));
+            }
+            finally { Cleanup(input, output); }
+        }
+
         private static void Cleanup(params string[] paths)
         {
             foreach (var p in paths)
