@@ -114,6 +114,7 @@
     <Compile Include="..\Services\AnnotationPageRemap.cs" Link="Services\AnnotationPageRemap.cs" />
     <Compile Include="..\Services\UndoHistoryBudget.cs" Link="Services\UndoHistoryBudget.cs" />
     <Compile Include="..\Services\WheelPageFlipGate.cs" Link="Services\WheelPageFlipGate.cs" />
+    <Compile Include="..\Services\WheelEdgeNavigation.cs" Link="Services\WheelEdgeNavigation.cs" />
     <Compile Include="..\Services\KeyLayout.cs" Link="Services\KeyLayout.cs" />
     <Compile Include="..\Services\EditableTextShortcutPolicy.cs" Link="Services\EditableTextShortcutPolicy.cs" />
     <Compile Include="..\Services\PrintColorConverter.cs" Link="Services\PrintColorConverter.cs" />

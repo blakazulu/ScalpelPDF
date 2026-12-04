@@ -13,6 +13,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this
 - Redaction box placement on rotated pages now goes through a tested helper (`Services/RedactionGeometry.cs`) that uses the page rotation explicitly (no behaviour change). Redacted pages were also checked: no annotations, form fields or document-info metadata survive.
 
 ### Fixed
+- In single-page and two-page view, scrolling down past the bottom of a zoomed-in page now continues to the next page, and scrolling up past the top goes back to the end of the previous page. Before, the wheel stopped at the page edge.
 - OCR now tells you when a language pack is missing, also when you read with more than one language at once (each language is checked on its own, in the folder OCR actually uses).
 - Saving a document now deletes the temporary working copy it replaces instead of keeping it until the tab closes.
 - Deleting, moving, inserting or merging pages, and removing a link, no longer throw away unsaved annotations on the other pages; they now stay with the page they were drawn on and are saved even on pages you have not looked at again (annotations on deleted pages go with them).

@@ -138,17 +138,15 @@ namespace Scalpel
                 return;
             }
 
-            // Regular scroll. The wheel only flips pages when the page fits entirely in the
-            // viewport (nothing to scroll). Once the user has zoomed in so the page is taller
-            // than the viewport, the wheel just scrolls within the page and stops at its
-            // top/bottom edge - it must NOT hop to the adjacent page at the boundary (that made
-            // a zoomed page jump forward at the bottom and straight back on the next notch up).
-            // Continuous view is one long scroll and never hops.
-            if (PagePreviewPanel.ScrollableHeight <= 0 && _viewMode != ViewMode.Continuous)
+            // Regular scroll. Continuous view is one long scroll and never flips. In the other
+            // views the wheel scrolls within a page taller than the viewport, and once it is at
+            // the bottom (or top), one more deliberate notch moves to the next (or previous)
+            // page. The gate ignores momentum from the scroll that just reached the edge, so a
+            // fast spin stops at the edge instead of running on through several pages.
+            if (Scalpel.Services.WheelEdgeNavigation.IsAtEdge(_viewMode == ViewMode.Continuous,
+                    PagePreviewPanel.VerticalOffset, PagePreviewPanel.ScrollableHeight, e.Delta))
             {
                 e.Handled = true;
-                // A page change needs one deliberate notch. Momentum left over from a fast scroll
-                // that just ran into the page edge must not fan through several pages.
                 if (_wheelFlipGate.TryConfirm(e.Delta, DateTime.UtcNow))
                     NavigatePageByWheel(e.Delta);
             }
@@ -165,7 +163,15 @@ namespace Scalpel
             if (_doc is null) return;
             int cur = PageList.SelectedIndex;
             if (delta > 0 && cur > 0)
+            {
                 PageList.SelectedIndex = cur - 1;
+                // Scrolling up into the previous page lands on its bottom, where the reader
+                // left off, not its top. Selecting a page scrolls to the top, so wait for the
+                // new page's layout first.
+                int gen = _sessionGeneration;
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,
+                    (Action)(() => { if (!IsStale(gen)) PagePreviewPanel.ScrollToBottom(); }));
+            }
             else if (delta < 0 && cur < _doc.PageCount - 1)
                 PageList.SelectedIndex = cur + 1;
         }

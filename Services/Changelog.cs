@@ -21,6 +21,7 @@ namespace Scalpel.Services
                 "Fixed: pressing Enter on a save prompt now saves instead of discarding your changes. Dialog buttons (OK, Cancel, Yes, No) are now translated into your language.",
                 "Fixed: OCR now tells you when a language pack is missing, also when you read with more than one language at once.",
                 "Fixed: a restored tab whose file was moved now closes with a single short message.",
+                "Fixed: in single-page and two-page view, scrolling down past the bottom of a zoomed-in page now continues to the next page, and scrolling up past the top goes back to the end of the previous one.",
             }),
             new Release("2.2.1", "September 2026", new[]
             {
