@@ -86,6 +86,14 @@ namespace Scalpel
                 }
             }
             if (fromIdx == toIdx) return;
+            if (!HasPermission(Scalpel.Services.PdfPermissionSet.Modify))
+            {
+                // Reordering pages changes the document (owner permissions). Ask once the drag
+                // has fully ended rather than opening a modal inside the drop; after an unlock
+                // the user drags again.
+                Dispatcher.BeginInvoke(new Action(() => RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)));
+                return;
+            }
             var page = doc.Pages[fromIdx];
             doc.Pages.RemoveAt(fromIdx);
             if (toIdx > fromIdx) toIdx--;

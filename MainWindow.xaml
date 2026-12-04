@@ -1048,6 +1048,14 @@
                     </Button>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <!-- Owner-restricted document notice (MainWindow.Permissions.cs); click to unlock -->
+                    <TextBlock x:Name="PermissionBadge" Text="{DynamicResource Str_Perm_ReadOnlyBadge}"
+                               Visibility="Collapsed"
+                               Foreground="{DynamicResource ChromeText}" FontWeight="SemiBold"
+                               FontFamily="{DynamicResource FontUI}" FontSize="{DynamicResource FsStatus}"
+                               VerticalAlignment="Center" Margin="0,0,14,0"
+                               Cursor="Hand" ToolTip="{DynamicResource Str_Perm_Restricted}"
+                               MouseLeftButtonDown="PermissionBadge_MouseLeftButtonDown"/>
                     <TextBlock x:Name="VersionLabel" Text="v1.5.1"
                                Foreground="{DynamicResource ChromeTextDim}" FontFamily="{DynamicResource FontUI}"
                                FontSize="{DynamicResource FsStatus}" Typography.NumeralAlignment="Tabular"

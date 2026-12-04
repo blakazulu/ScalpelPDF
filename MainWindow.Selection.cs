@@ -257,6 +257,8 @@ namespace Scalpel
             if (_currentFile is null) return;
             int pageIdx = PageList.SelectedIndex;
             if (pageIdx < 0) return;
+            // Selecting all text copies it to the clipboard straight away (owner permissions).
+            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Extract)) return;
 
             try
             {
@@ -293,6 +295,7 @@ namespace Scalpel
 
         private void CopySelectedText()
         {
+            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Extract)) return;
             if (!string.IsNullOrEmpty(_selectedText))
             {
                 Clipboard.SetText(_selectedText);
@@ -322,6 +325,12 @@ namespace Scalpel
         {
             if (_currentFile is null || pageIdx < 0) return;
             if (!_renderDims.ContainsKey(pageIdx)) return;
+            // A drag selection copies the words to the clipboard (owner permissions).
+            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Extract))
+            {
+                ClearTextSelection();
+                return;
+            }
 
             try
             {

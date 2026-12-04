@@ -40,6 +40,16 @@ namespace Scalpel
             /// PDF; this makes that visible instead of silent.</summary>
             public bool OpenedProtected;
 
+            /// <summary>What the author of the open document allows (its owner permissions), read
+            /// from the ORIGINAL file before any decrypt/strip (MainWindow.Permissions.cs). Scalpel
+            /// works on an unprotected copy, so these are enforced by the UI gates instead of by the
+            /// file. All for an unprotected document or once the owner password was entered.</summary>
+            public Scalpel.Services.PdfPermissionSet Permissions = Scalpel.Services.PdfPermissionSet.All;
+
+            /// <summary>The file <see cref="Permissions"/> were read from (the user's original, or its
+            /// local copy for a network path): the owner password is checked against it.</summary>
+            public string? PermissionSource;
+
             /// <summary>True when the open document has fillable form fields. The viewer draws those
             /// as live controls, so the page raster must NOT also bake them in or the two show through
             /// each other as ghost text.</summary>
@@ -114,6 +124,7 @@ namespace Scalpel
         private string? _currentFile { get => _s.WorkingPath; set => _s.WorkingPath = value; }
         private string? _originalFile { get => _s.OriginalPath; set => _s.OriginalPath = value; }
         private bool _openedProtected { get => _s.OpenedProtected; set => _s.OpenedProtected = value; }
+        private Scalpel.Services.PdfPermissionSet _permissions { get => _s.Permissions; set => _s.Permissions = value; }
         private bool _docHasFormFields { get => _s.HasFormFields; set => _s.HasFormFields = value; }
         private bool _formAppearanceFailed { get => _s.FormAppearanceFailed; set => _s.FormAppearanceFailed = value; }
         private bool _isDirty { get => _s.IsDirty; set => _s.IsDirty = value; }

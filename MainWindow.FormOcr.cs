@@ -25,6 +25,7 @@ namespace Scalpel
         private async void ToolsOcrForm_Click(object sender, RoutedEventArgs e)
         {
             if (!RequireOpenDoc()) return;
+            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.FillForms)) return;
 
             int pageIdx = PageList.SelectedIndex;
             if (pageIdx < 0) pageIdx = 0;

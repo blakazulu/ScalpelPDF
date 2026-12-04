@@ -434,4 +434,9 @@
     <sys:String x:Key="Str_Exp_Failed">Ошибка экспорта: {0}</sys:String>
     <sys:String x:Key="Str_Comments_None">В этом документе нет комментариев.</sys:String>
     <sys:String x:Key="Str_Comments_Summary">Комментариев в документе: {0}.</sys:String>
+    <sys:String x:Key="Str_Perm_Restricted">Автор этого PDF не разрешает это действие. Введите пароль владельца, чтобы снять ограничения.</sys:String>
+    <sys:String x:Key="Str_Perm_ReadOnlyBadge">Ограничено автором</sys:String>
+    <sys:String x:Key="Str_Perm_Unlock">Разблокировать</sys:String>
+    <sys:String x:Key="Str_Perm_WrongPassword">Это не пароль владельца.</sys:String>
+    <sys:String x:Key="Str_Perm_Unlocked">Пароль владельца принят - для этого документа разрешены все действия.</sys:String>
 </ResourceDictionary>

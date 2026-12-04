@@ -434,4 +434,9 @@
     <sys:String x:Key="Str_Exp_Failed">রপ্তানি ব্যর্থ: {0}</sys:String>
     <sys:String x:Key="Str_Comments_None">এই নথিতে কোনো মন্তব্য নেই।</sys:String>
     <sys:String x:Key="Str_Comments_Summary">এই নথিতে {0}টি মন্তব্য।</sys:String>
+    <sys:String x:Key="Str_Perm_Restricted">এই PDF-এর লেখক এটি করার অনুমতি দেননি। আনলক করতে মালিকের পাসওয়ার্ড লিখুন।</sys:String>
+    <sys:String x:Key="Str_Perm_ReadOnlyBadge">লেখক দ্বারা সীমাবদ্ধ</sys:String>
+    <sys:String x:Key="Str_Perm_Unlock">আনলক</sys:String>
+    <sys:String x:Key="Str_Perm_WrongPassword">এটি মালিকের পাসওয়ার্ড নয়।</sys:String>
+    <sys:String x:Key="Str_Perm_Unlocked">মালিকের পাসওয়ার্ড গৃহীত - এই নথিতে সব কাজের অনুমতি আছে।</sys:String>
 </ResourceDictionary>

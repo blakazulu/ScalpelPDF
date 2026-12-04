@@ -71,6 +71,7 @@ namespace Scalpel
             HideTextSettings();
             HideSignaturePopup();
             SetTool(EditTool.Select);
+            PermissionBadge.Visibility = Visibility.Collapsed;   // no document, no restrictions
             if (_closeFileBtnRef != null) _closeFileBtnRef.IsEnabled = false;
             _pageJumpBox.IsEnabled = false;
             _continuousRenderCts?.Cancel();

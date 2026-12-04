@@ -115,6 +115,7 @@ namespace Scalpel
         private void Merge_Click(object sender, RoutedEventArgs e)
         {
             if (_doc is null) { ScalpelDialog.Show(this, "Open a PDF first."); return; }
+            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)) return;
             var doc = _doc;
             var dlg = new OpenFileDialog { Filter = "PDF files|*.pdf", Title = "Select PDF to merge", Multiselect = true };
             if (dlg.ShowDialog(this) != true) return;
@@ -329,6 +330,7 @@ namespace Scalpel
             var currentFile = _currentFile;
             var selected = PageList.SelectedItems;
             if (selected.Count == 0) { ScalpelDialog.Show(this, "Select pages to extract."); return; }
+            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Extract)) return;
             var dlg = new SaveFileDialog { Filter = "PDF files|*.pdf", Title = "Save extracted pages as",
                                            DefaultExt = "pdf", AddExtension = true,
                                            CheckFileExists = false, CheckPathExists = true };
@@ -361,6 +363,7 @@ namespace Scalpel
             var doc = _doc;
             var selected = PageList.SelectedItems;
             if (selected.Count == 0) { ScalpelDialog.Show(this, "Select pages to delete."); return; }
+            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)) return;
             var result = ScalpelDialog.Show(this, $"Delete {selected.Count} {(selected.Count == 1 ? "page" : "pages")}?", "Scalpel",
                 MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (result != MessageBoxResult.Yes) return;
@@ -383,6 +386,7 @@ namespace Scalpel
         private void InsertBlankPage_Click(object sender, RoutedEventArgs e)
         {
             if (_doc is null) { ScalpelDialog.Show(this, "Open a PDF first."); return; }
+            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)) return;
             var doc = _doc;
             int insertAfter = PageList.SelectedIndex >= 0 ? PageList.SelectedIndex : doc.PageCount - 1;
             try
@@ -403,6 +407,7 @@ namespace Scalpel
         private void MoveUp_Click(object sender, RoutedEventArgs e)
         {
             if (_doc is null || PageList.SelectedIndex <= 0) return;
+            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)) return;
             var doc = _doc;
             int idx = PageList.SelectedIndex;
             var page = doc.Pages[idx];
@@ -416,6 +421,7 @@ namespace Scalpel
         private void MoveDown_Click(object sender, RoutedEventArgs e)
         {
             if (_doc is null || PageList.SelectedIndex < 0 || PageList.SelectedIndex >= _doc.PageCount - 1) return;
+            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)) return;
             var doc = _doc;
             int idx = PageList.SelectedIndex;
             var page = doc.Pages[idx];
@@ -438,6 +444,9 @@ namespace Scalpel
         private void SaveInPlaceCore()
         {
             if (_doc is null) { ScalpelDialog.Show(this, "Open a PDF first."); return; }
+            // Saving writes the changed document out: the author must allow changes. A refusal
+            // leaves the tab dirty, so a close that asked to save is cancelled, not lost.
+            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)) return;
             // Save back to the user's real file. After a page edit (crop/rotate) _currentFile is a
             // temp working copy, so the real path is kept in _originalFile. If there is no real path
             // (e.g. a repaired temp-backed open), fall back to Save As.
@@ -553,6 +562,7 @@ namespace Scalpel
                 SetStatus(Loc("Str_St_NotProtected"));
                 return;
             }
+            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)) return;
             if (ScalpelDialog.Show(this, Loc("Str_Dlg_RemovePasswordMsg"), Loc("Str_Lbl_RemovePassword"),
                                    MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
                 return;
@@ -587,6 +597,7 @@ namespace Scalpel
         private void SaveAsCore()
         {
             if (_doc is null || _currentFile is null) { ScalpelDialog.Show(this, "Open a PDF first."); return; }
+            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)) return;
             CommitActiveTextBox();
             var dlg = new SaveFileDialog { Filter = "PDF files|*.pdf", Title = "Save PDF as",
                                            DefaultExt = "pdf", AddExtension = true,
@@ -667,6 +678,7 @@ namespace Scalpel
         private async void SaveFlattened_Click(object sender, RoutedEventArgs e)
         {
             if (_doc is null || _currentFile is null) { ScalpelDialog.Show(this, "Open a PDF first."); return; }
+            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)) return;
             CommitActiveTextBox();
             // Typed form values live in overlay state until they are written into the document, so
             // flatten has to write them first or the rasterized pages come out with empty fields.
@@ -889,6 +901,7 @@ namespace Scalpel
         private async void Print_Click(object sender, RoutedEventArgs e)
         {
             if (_doc is null || _currentFile is null) { ScalpelDialog.Show(this, "Open a PDF first."); return; }
+            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Print)) return;
             CommitActiveTextBox();
             // Same as flatten: without this the printed pages would show empty form fields.
             WriteFormValuesToDocument();

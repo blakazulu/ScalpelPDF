@@ -207,6 +207,7 @@ namespace Scalpel
                 return;
             }
             SetTool(EditTool.Signature);
+            if (_currentTool != EditTool.Signature) return;   // refused by the document's owner permissions
             ShowSignaturePopup();
         }
 

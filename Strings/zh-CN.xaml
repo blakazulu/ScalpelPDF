@@ -434,4 +434,9 @@
     <sys:String x:Key="Str_Exp_Failed">导出失败：{0}</sys:String>
     <sys:String x:Key="Str_Comments_None">此文档没有批注。</sys:String>
     <sys:String x:Key="Str_Comments_Summary">此文档中有 {0} 条批注。</sys:String>
+    <sys:String x:Key="Str_Perm_Restricted">此 PDF 的作者不允许此操作。请输入所有者密码以解锁。</sys:String>
+    <sys:String x:Key="Str_Perm_ReadOnlyBadge">作者已设限制</sys:String>
+    <sys:String x:Key="Str_Perm_Unlock">解锁</sys:String>
+    <sys:String x:Key="Str_Perm_WrongPassword">这不是所有者密码。</sys:String>
+    <sys:String x:Key="Str_Perm_Unlocked">已接受所有者密码 - 此文档的所有操作均已允许。</sys:String>
 </ResourceDictionary>

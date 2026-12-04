@@ -15,6 +15,7 @@ namespace Scalpel.Services
             new Release("2.2.2", "December 2026", new[]
             {
                 "Fixed: deleting, moving or inserting pages no longer throws away unsaved annotations on the other pages. They now stay with the page they were drawn on.",
+                "Fixed: PDFs whose author restricts printing, editing or copying now follow those limits. The owner password unlocks them.",
             }),
             new Release("2.2.1", "September 2026", new[]
             {

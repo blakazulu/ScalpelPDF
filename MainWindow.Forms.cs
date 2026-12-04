@@ -73,9 +73,16 @@ namespace Scalpel
             // Collect radio buttons per group so we can wire mutual exclusion after the loop.
             var radioGroups = new Dictionary<string, List<(Ellipse dot, string onVal)>>();
 
+            // The author may forbid filling the form (owner permissions): the fields are then drawn
+            // read-only, and a click on one offers the owner password. After an unlock the
+            // overlays are rebuilt (ApplyPermissionUi) and become editable.
+            bool formsLocked = !HasPermission(PdfPermissionSet.FillForms);
+
             bool anyField = false;
-            foreach (var f in fields)
+            foreach (var field in fields)
             {
+                bool lockedByAuthor = formsLocked && !field.IsReadOnly;
+                var f = lockedByAuthor ? field with { IsReadOnly = true } : field;
                 UIElement? ctrl = null;
 
                 // ── Comb text field ───────────────────────────────────────────────
@@ -271,6 +278,16 @@ namespace Scalpel
                 }
 
                 if (ctrl is null) continue;
+                if (lockedByAuthor)
+                {
+                    ctrl.PreviewMouseLeftButtonDown += (_, e) =>
+                    {
+                        e.Handled = true;
+                        // After the click, not inside it: a modal opened mid-click loses the mouse.
+                        Dispatcher.BeginInvoke(new Action(() => RequirePermission(PdfPermissionSet.FillForms)));
+                    };
+                    if (ctrl is FrameworkElement lockedFe) lockedFe.Cursor = Cursors.Arrow;
+                }
                 Canvas.SetLeft(ctrl, f.Cx);
                 Canvas.SetTop(ctrl, f.Cy);
                 // Field overlays are re-added after the annotation layer is rebuilt, so without an

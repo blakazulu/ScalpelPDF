@@ -25,6 +25,7 @@ namespace Scalpel
         private async void ToolsExportImages_Click(object sender, RoutedEventArgs e)
         {
             if (!RequireOpenDoc()) return;
+            if (!RequirePermission(PdfPermissionSet.Extract)) return;
 
             // Honour the Pages panel selection, the way Extract already does.
             var pages = PageList.SelectedItems.Cast<PageThumbnailVm>()

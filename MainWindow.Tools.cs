@@ -75,6 +75,10 @@ namespace Scalpel
         private void AdoptTransformedFile(DocumentSession target, string workingPath, string statusMsg)
         {
             bool wasProtected = target.OpenedProtected;   // a decrypted working copy either way; must survive the reset
+            // The author's restrictions belong to the document, not to this particular working
+            // copy: a tool's output must not quietly come back unrestricted.
+            var permissions = target.Permissions;
+            string? permissionSource = target.PermissionSource;
             // An untitled document (no real file yet) stays untitled: falling back to the temp
             // working path here renamed its tab to "scalpel_p..._sanitized_....pdf" and pointed
             // Save at that temp file, which is deleted when the app exits.
@@ -93,6 +97,8 @@ namespace Scalpel
             target.OriginalPath = display;
             ResetSessionContent(target);
             target.OpenedProtected = wasProtected;
+            target.Permissions = permissions;
+            target.PermissionSource = permissionSource;
             target.HasFormFields = DocumentHasFormFieldsIn(target.Doc);
             target.IsDirty = true;   // working copy lives in temp — user must Save As
 
@@ -332,6 +338,8 @@ namespace Scalpel
             if (!ShowToolForm(Loc("Str_Tool_DocInfo"), new[] { fTitle, fAuthor, fSubject, fKeywords, fCreator },
                               Loc("Str_DocInfo_Save"), string.IsNullOrEmpty(note) ? null : note))
                 return;
+            // Reading the properties is free; writing them back changes the document.
+            if (!RequirePermission(PdfPermissionSet.Modify)) return;
 
             _doc!.Info.Title    = fTitle.Value;
             _doc.Info.Author    = fAuthor.Value;
@@ -347,6 +355,7 @@ namespace Scalpel
         private void ToolsNumbering_Click(object sender, RoutedEventArgs e)
         {
             if (!RequireOpenDoc()) return;
+            if (!RequirePermission(PdfPermissionSet.Modify)) return;
 
             var mode = new ToolField("Mode", ToolFieldKind.Combo,
                 options: new[] { "Page X of N", "Bates number", "Custom header/footer" });
@@ -384,6 +393,7 @@ namespace Scalpel
         private void ToolsWatermark_Click(object sender, RoutedEventArgs e)
         {
             if (!RequireOpenDoc()) return;
+            if (!RequirePermission(PdfPermissionSet.Modify)) return;
 
             var text = new ToolField("Watermark text", ToolFieldKind.Text, value: "CONFIDENTIAL");
             var pos = new ToolField("Position", ToolFieldKind.Combo,
@@ -441,6 +451,7 @@ namespace Scalpel
         private void ToolsTransform_Click(object sender, RoutedEventArgs e)
         {
             if (!RequireOpenDoc()) return;
+            if (!RequirePermission(PdfPermissionSet.Modify)) return;
 
             var rotate = new ToolField(Loc("Str_Tf_Rotate"), ToolFieldKind.Combo,
                 options: new[] { "0°", "90° CW", "180°", "270° CW" }, value: "0°");
@@ -508,6 +519,7 @@ namespace Scalpel
         private void ToolsProtect_Click(object sender, RoutedEventArgs e)
         {
             if (!RequireOpenDoc()) return;
+            if (!RequirePermission(PdfPermissionSet.Modify)) return;
 
             var pw = new ToolField("Password", ToolFieldKind.Password);
             var confirm = new ToolField("Confirm password", ToolFieldKind.Password);
@@ -559,6 +571,7 @@ namespace Scalpel
         private void ToolsSign_Click(object sender, RoutedEventArgs e)
         {
             if (!RequireOpenDoc()) return;
+            if (!RequirePermission(PdfPermissionSet.Modify)) return;
 
             // 1) Choose the certificate source: a .pfx/.p12 file, or the Windows certificate store
             //    (the latter only offered when the store is available — i.e. on Windows).
@@ -694,6 +707,7 @@ namespace Scalpel
         private void ToolsSanitize_Click(object sender, RoutedEventArgs e)
         {
             if (!RequireOpenDoc()) return;
+            if (!RequirePermission(PdfPermissionSet.Modify)) return;
             if (ScalpelDialog.Show(this,
                     "Remove document metadata (author, title, subject, keywords, and hidden XMP data)?\n\nThis applies to the working copy; use Save As to write it out.",
                     "Remove Metadata", MessageBoxButton.OKCancel, MessageBoxImage.None) != MessageBoxResult.OK)
@@ -710,6 +724,7 @@ namespace Scalpel
         private async void ToolsCompress_Click(object sender, RoutedEventArgs e)
         {
             if (!RequireOpenDoc()) return;
+            if (!RequirePermission(PdfPermissionSet.Modify)) return;
 
             var quality = new ToolField("Strength", ToolFieldKind.Combo,
                 options: new[] { "Low (best quality)", "Medium", "High (smallest file)" }, value: "Medium");
@@ -796,6 +811,7 @@ namespace Scalpel
         private async void ToolsOcr_Click(object sender, RoutedEventArgs e)
         {
             if (!RequireOpenDoc()) return;
+            if (!RequirePermission(PdfPermissionSet.Modify)) return;
 
             // Pinned before the first await (including the OCR-data download EnsureOcrReady may
             // run): the result must land back in the document that started OCR even though tab
@@ -872,6 +888,7 @@ namespace Scalpel
         private async void ToolsOcrPageToClipboard_Click(object sender, RoutedEventArgs e)
         {
             if (!RequireOpenDoc()) return;
+            if (!RequirePermission(PdfPermissionSet.Extract)) return;
 
             // Every selected page, in page order - a multi-page selection in the Pages panel now
             // recognises the whole selection instead of only the page that happens to be current.
@@ -935,6 +952,7 @@ namespace Scalpel
         private void ToolsOcrRegion_Click(object sender, RoutedEventArgs e)
         {
             if (!RequireOpenDoc()) return;
+            if (!RequirePermission(PdfPermissionSet.Extract)) return;
             _ocrRegionArmed = true;
             Mouse.OverrideCursor = Cursors.Cross;
             SetStatus(Loc("Str_Ocr_RegionArmed"));
@@ -950,6 +968,7 @@ namespace Scalpel
             _ocrRegionArmed = false;
             Mouse.OverrideCursor = null;
             if (dragW < 8 || dragH < 8) { SetStatus(Loc("Str_Ocr_RegionTooSmall")); return; }
+            if (!RequirePermission(PdfPermissionSet.Extract)) return;   // armed on another tab
             if (_doc is null || pageIdx < 0 || pageIdx >= _doc.PageCount) return;
             if (!_renderDims.TryGetValue(pageIdx, out var dims)) return;
 
@@ -995,6 +1014,7 @@ namespace Scalpel
         private async void ToolsOcrExtractText_Click(object sender, RoutedEventArgs e)
         {
             if (!RequireOpenDoc()) return;
+            if (!RequirePermission(PdfPermissionSet.Extract)) return;
 
             // Pinned before the first await: extraction must read the document that was open when
             // the user invoked it, even though EnsureOcrReady's possible tessdata download would
@@ -1060,6 +1080,8 @@ namespace Scalpel
                     SetStatus(string.Format(Loc("Str_Comments_Summary"), comments.Count));
                     return;
                 }
+                // Reading the notes is free; changing or deleting them is annotating.
+                if (!RequirePermission(PdfPermissionSet.Annotate | PdfPermissionSet.Modify)) return;
 
                 ApplyCommentEdits(editor.Result);
             }
@@ -1202,6 +1224,7 @@ namespace Scalpel
         private async void ToolsRedact_Click(object sender, RoutedEventArgs e)
         {
             if (!RequireOpenDoc()) return;
+            if (!RequirePermission(PdfPermissionSet.Modify)) return;
 
             // Use Highlight annotations as redaction regions, mapped from render pixels to PDF points.
             var rects = new List<RedactRect>();

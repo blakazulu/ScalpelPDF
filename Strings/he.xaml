@@ -434,4 +434,9 @@
     <sys:String x:Key="Str_Exp_Failed">הייצוא נכשל: {0}</sys:String>
     <sys:String x:Key="Str_Comments_None">אין הערות במסמך הזה.</sys:String>
     <sys:String x:Key="Str_Comments_Summary">{0} הערות במסמך הזה.</sys:String>
+    <sys:String x:Key="Str_Perm_Restricted">מחבר ה-PDF הזה לא מתיר את הפעולה הזו. הזן את סיסמת הבעלים כדי לבטל את הנעילה.</sys:String>
+    <sys:String x:Key="Str_Perm_ReadOnlyBadge">מוגבל על ידי המחבר</sys:String>
+    <sys:String x:Key="Str_Perm_Unlock">בטל נעילה</sys:String>
+    <sys:String x:Key="Str_Perm_WrongPassword">זו לא סיסמת הבעלים.</sys:String>
+    <sys:String x:Key="Str_Perm_Unlocked">סיסמת הבעלים התקבלה - כל הפעולות מותרות במסמך הזה.</sys:String>
 </ResourceDictionary>

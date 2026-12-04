@@ -162,6 +162,7 @@ namespace Scalpel
         private void RemoveLinkAnnotation(int pageIndex, int annotIndex)
         {
             if (_doc is null || pageIndex >= _doc.PageCount) return;
+            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)) return;
             try
             {
                 var pdfPage = _doc.Pages[pageIndex];

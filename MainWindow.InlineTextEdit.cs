@@ -37,6 +37,9 @@ namespace Scalpel
                 return;
             }
 
+            // Rewriting the document's own text is a change to its content (owner permissions).
+            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)) return;
+
             // Re-edit an already-committed TextEditAnnotation without re-reading the PDF.
             // Without this check, a second double-click would read the original file, which
             // still holds the OLD text, show that in the box and stack a duplicate edit on top.

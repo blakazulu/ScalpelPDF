@@ -99,6 +99,7 @@ namespace Scalpel
             if (_doc is null) return;
             var selected = PageList.SelectedItems;
             if (selected.Count == 0) return;
+            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)) return;
             try
             {
                 var indices = new List<int>();

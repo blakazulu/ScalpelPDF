@@ -43,6 +43,9 @@ namespace Scalpel
 
         private void SetTool(EditTool tool)
         {
+            // A tool the document's author does not allow is not armed at all (owner permissions).
+            if (!RequirePermission(ToolPermission(tool))) return;
+
             // Continuous view now supports annotation tools inline via per-page overlays.
             CommitActiveTextBox();
             ClearTextSelection();

@@ -434,4 +434,9 @@ Bu işlem uygulamayı %LocalAppData%\Scalpel konumuna kopyalar ve bir Başlat Me
     <sys:String x:Key="Str_Exp_Failed">Disa aktarma basarisiz: {0}</sys:String>
     <sys:String x:Key="Str_Comments_None">Bu belgede yorum yok.</sys:String>
     <sys:String x:Key="Str_Comments_Summary">Bu belgede {0} yorum var.</sys:String>
+    <sys:String x:Key="Str_Perm_Restricted">Bu PDF'nin yazarı bu işleme izin vermiyor. Kilidi açmak için sahip parolasını girin.</sys:String>
+    <sys:String x:Key="Str_Perm_ReadOnlyBadge">Yazar tarafından kısıtlı</sys:String>
+    <sys:String x:Key="Str_Perm_Unlock">Kilidi aç</sys:String>
+    <sys:String x:Key="Str_Perm_WrongPassword">Bu sahip parolası değil.</sys:String>
+    <sys:String x:Key="Str_Perm_Unlocked">Sahip parolası kabul edildi - bu belgede tüm işlemlere izin veriliyor.</sys:String>
 </ResourceDictionary>

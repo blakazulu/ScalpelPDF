@@ -543,6 +543,7 @@ namespace Scalpel
         private void ApplyCrop(int[] pageIndices)
         {
             if (_doc is null || _currentFile is null) { SetStatus(Loc("Str_CropNoDoc")); return; }
+            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)) return;
             int currentPage = _cropPageIndex >= 0 ? _cropPageIndex : PageList.SelectedIndex;
             if (currentPage < 0) { SetStatus(Loc("Str_CropNoPage")); return; }
             if (!_renderDims.TryGetValue(currentPage, out var refDims))
@@ -613,6 +614,7 @@ namespace Scalpel
         private void RemoveCropBox(int[] pageIndices)
         {
             if (_doc is null || _currentFile is null) return;
+            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)) return;
             try
             {
                 PushDocUndo();

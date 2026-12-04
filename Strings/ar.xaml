@@ -434,4 +434,9 @@
     <sys:String x:Key="Str_Exp_Failed">فشل التصدير: {0}</sys:String>
     <sys:String x:Key="Str_Comments_None">لا توجد تعليقات في هذا المستند.</sys:String>
     <sys:String x:Key="Str_Comments_Summary">{0} تعليق في هذا المستند.</sys:String>
+    <sys:String x:Key="Str_Perm_Restricted">لا يسمح مؤلف ملف PDF هذا بهذا الإجراء. أدخل كلمة مرور المالك لإلغاء القفل.</sys:String>
+    <sys:String x:Key="Str_Perm_ReadOnlyBadge">مقيّد من المؤلف</sys:String>
+    <sys:String x:Key="Str_Perm_Unlock">إلغاء القفل</sys:String>
+    <sys:String x:Key="Str_Perm_WrongPassword">هذه ليست كلمة مرور المالك.</sys:String>
+    <sys:String x:Key="Str_Perm_Unlocked">تم قبول كلمة مرور المالك - جميع الإجراءات مسموح بها في هذا المستند.</sys:String>
 </ResourceDictionary>

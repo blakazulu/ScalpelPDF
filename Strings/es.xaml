@@ -434,4 +434,9 @@ Puede desinstalarla en cualquier momento desde Agregar o quitar programas.</sys:
     <sys:String x:Key="Str_Exp_Failed">Fallo la exportacion: {0}</sys:String>
     <sys:String x:Key="Str_Comments_None">Este documento no tiene comentarios.</sys:String>
     <sys:String x:Key="Str_Comments_Summary">{0} comentario(s) en este documento.</sys:String>
+    <sys:String x:Key="Str_Perm_Restricted">El autor de este PDF no permite esta acción. Introduce la contraseña de propietario para desbloquearlo.</sys:String>
+    <sys:String x:Key="Str_Perm_ReadOnlyBadge">Restringido por el autor</sys:String>
+    <sys:String x:Key="Str_Perm_Unlock">Desbloquear</sys:String>
+    <sys:String x:Key="Str_Perm_WrongPassword">Esa no es la contraseña de propietario.</sys:String>
+    <sys:String x:Key="Str_Perm_Unlocked">Contraseña de propietario aceptada - todas las acciones están permitidas en este documento.</sys:String>
 </ResourceDictionary>

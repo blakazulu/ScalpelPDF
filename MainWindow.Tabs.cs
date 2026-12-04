@@ -96,6 +96,10 @@ namespace Scalpel
             s.SearchPages.Clear();
             s.SearchCursor = -1;
             s.OpenedProtected = false;
+            // New content starts unrestricted; OpenFile sets the file's own permissions once the
+            // open succeeds, and AdoptTransformedFile carries a document's over to its tool output.
+            s.Permissions = Scalpel.Services.PdfPermissionSet.All;
+            s.PermissionSource = null;
             s.IsDirty = false;
             // A deferred (startup-restored, not-yet-loaded) tab stops being deferred the moment it
             // actually gets content, successful or not - ForgetPaths clears it on the failure path.
@@ -162,6 +166,7 @@ namespace Scalpel
             _pageJumpBox.IsEnabled = true;
             _pageTotalLabel.Text = $"/ {_doc!.PageCount}";
             MarkDirty(s.IsDirty);
+            ApplyPermissionUi();   // this document's restrictions: badge, and no tool it forbids stays armed
             UpdateViewModeButtons();
 
             if (_doc!.PageCount > 0)

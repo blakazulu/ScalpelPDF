@@ -434,4 +434,9 @@ You can uninstall via Add/Remove Programs at any time.</sys:String>
     <sys:String x:Key="Str_Exp_Failed">Export failed: {0}</sys:String>
     <sys:String x:Key="Str_Comments_None">This document has no comments.</sys:String>
     <sys:String x:Key="Str_Comments_Summary">{0} comment(s) in this document.</sys:String>
+    <sys:String x:Key="Str_Perm_Restricted">The author of this PDF does not allow this. Enter the owner password to unlock it.</sys:String>
+    <sys:String x:Key="Str_Perm_ReadOnlyBadge">Restricted by author</sys:String>
+    <sys:String x:Key="Str_Perm_Unlock">Unlock</sys:String>
+    <sys:String x:Key="Str_Perm_WrongPassword">That is not the owner password.</sys:String>
+    <sys:String x:Key="Str_Perm_Unlocked">Owner password accepted - every action is allowed for this document.</sys:String>
 </ResourceDictionary>

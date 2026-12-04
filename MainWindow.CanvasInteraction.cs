@@ -146,6 +146,15 @@ namespace Scalpel
                 }
             }
 
+            // Backstop for the SetTool gate: a tool armed while another document was shown must not
+            // act on a restricted one (owner permissions).
+            if (!HasPermission(ToolPermission(_currentTool)))
+            {
+                SetTool(EditTool.Select);
+                e.Handled = true;
+                return;
+            }
+
             switch (_currentTool)
             {
                 case EditTool.Select:

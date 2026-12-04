@@ -74,6 +74,28 @@ namespace Scalpel
                 catch { srcPath = path; }
             }
 
+            // The author's restrictions are read from the ORIGINAL file, before any step of the
+            // chain below decrypts or strips it into an unprotected working copy (whose own /P
+            // would read as "everything allowed"). They are enforced by the UI gates from here on.
+            var permissions = Scalpel.Services.PdfPermissions.Read(srcPath);
+            OpenFileChain(path, srcPath, ref permissions);
+            if (_doc is null) return;   // the open failed; ReportOpenFailure already said so
+
+            _s.Permissions = permissions;
+            _s.PermissionSource = srcPath;
+            if (permissions != Scalpel.Services.PdfPermissionSet.All)
+                Scalpel.Services.Logger.Info("File", "open.restricted", "Document has owner restrictions",
+                    new { path, allowed = permissions.ToString() });
+            ApplyPermissionUi();
+        }
+
+        /// <summary>
+        /// The layered open fallback chain (Modify, owner-restricted, password, XRef, EOF, repair).
+        /// <paramref name="permissions"/> holds the owner permissions read from the original file;
+        /// the password step widens it to All when the password entered proves owner rights.
+        /// </summary>
+        private void OpenFileChain(string path, string srcPath, ref Scalpel.Services.PdfPermissionSet permissions)
+        {
             try
             {
                 _doc = PdfReader.Open(srcPath, PdfDocumentOpenMode.Modify);
@@ -92,7 +114,9 @@ namespace Scalpel
                     _doc = PdfReader.Open(repairedPath, PdfDocumentOpenMode.Modify);
                     _currentFile = repairedPath;
                     FinishOpenFile(path, repairedPath);
-                    MarkDirty(true);
+                    // Dirty so the user is nudged to save the decrypted copy - unless the author
+                    // forbids changes, where a save prompt on close could only be refused.
+                    if ((permissions & Scalpel.Services.PdfPermissionSet.Modify) != 0) MarkDirty(true);
                     return;
                 }
                 _currentFile = srcPath;
@@ -100,8 +124,32 @@ namespace Scalpel
             }
             catch (Exception ex) when (IsOwnerPasswordException(ex))
             {
-                // PDF has owner/permissions restrictions but no open password —
-                // open read-only so the user can still view and print it.
+                // The PDF opens without a password but carries owner restrictions. Decrypt it into
+                // a working copy like any other protected file (PDFium strip, then Import); the
+                // restrictions are enforced from the session's Permissions, read from the original
+                // above, and the owner password lifts them (MainWindow.Permissions.cs). A
+                // read-only open of the original stays as the last resort.
+                try
+                {
+                    DiscardAttempt();
+                    var decryptedPath = App.MakeTempFile("repaired", _s.Id);
+                    if (TryPdfiumStripEncryption(srcPath, decryptedPath)
+                        || TryImportRepairToPath(srcPath, decryptedPath))
+                    {
+                        _doc = PdfReader.Open(decryptedPath, PdfDocumentOpenMode.Modify);
+                        _currentFile = decryptedPath;
+                        FinishOpenFile(path, decryptedPath);
+                        _openedProtected = true;
+                        return;
+                    }
+                }
+                catch (Exception rex)
+                {
+                    Scalpel.Services.Logger.Warn("File", "open.restricted.decrypt.fail", rex.Message, new { path });
+                    DiscardAttempt();
+                }
+
+                // Fallback: open read-only so the user can still view and print it.
                 try
                 {
                     DiscardAttempt();
@@ -135,6 +183,12 @@ namespace Scalpel
                     // an unprotected PDF. Remember that so the user can be told, and so "Remove
                     // password" can present it as a deliberate action.
                     _openedProtected = true;
+                    // PdfSharpCore only grants a Modify open to the OWNER password (the user
+                    // password alone throws "owner password is required"), so getting here
+                    // normally means the author's password was typed: no restrictions apply.
+                    if (permissions != Scalpel.Services.PdfPermissionSet.All
+                        && Scalpel.Services.PdfPermissions.TryUnlock(srcPath, pw))
+                        permissions = Scalpel.Services.PdfPermissionSet.All;
                 }
                 catch (Exception ex2)
                 {
@@ -660,7 +714,9 @@ namespace Scalpel
             ex.Message.IndexOf("protected", StringComparison.OrdinalIgnoreCase) >= 0 ||
             ex.Message.IndexOf("encrypted", StringComparison.OrdinalIgnoreCase) >= 0;
 
-        private string? PromptForPassword(string filename)
+        /// <param name="message">Body text; null = the open-time "is password protected" line.</param>
+        /// <param name="okLabel">Confirm button text; null = "Open".</param>
+        private string? PromptForPassword(string filename, string? message = null, string? okLabel = null)
         {
             string? result = null;
             var fontUI  = (FontFamily)Application.Current.FindResource("FontUI");
@@ -731,7 +787,7 @@ namespace Scalpel
             var sp = new StackPanel { Margin = new Thickness(20, 16, 20, 16) };
             sp.Children.Add(new TextBlock
             {
-                Text         = $"\"{System.IO.Path.GetFileName(filename)}\" is password protected.",
+                Text         = message ?? $"\"{System.IO.Path.GetFileName(filename)}\" is password protected.",
                 Foreground   = fgPri,
                 FontFamily   = fontUI,
                 FontSize     = (double)Application.Current.FindResource("FsBody"),
@@ -759,9 +815,9 @@ namespace Scalpel
             };
             var okBtn = new Button
             {
-                Content = "Open",
+                Content = okLabel ?? "Open",
                 Style   = (Style)Application.Current.FindResource("StudioPrimaryButton"),
-                Width   = 80
+                MinWidth = 80
             };
             okBtn.Click     += (s, ev) => { result = pwBox.Password; win.DialogResult = true; };
             cancelBtn.Click += (s, ev) => { win.DialogResult = false; };

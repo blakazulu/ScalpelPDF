@@ -436,4 +436,9 @@
     <sys:String x:Key="Str_Exp_Failed">匯出失敗：{0}</sys:String>
     <sys:String x:Key="Str_Comments_None">此文件沒有註解。</sys:String>
     <sys:String x:Key="Str_Comments_Summary">此文件中有 {0} 則註解。</sys:String>
+    <sys:String x:Key="Str_Perm_Restricted">此 PDF 的作者不允許此操作。請輸入擁有者密碼以解除鎖定。</sys:String>
+    <sys:String x:Key="Str_Perm_ReadOnlyBadge">作者已設限制</sys:String>
+    <sys:String x:Key="Str_Perm_Unlock">解除鎖定</sys:String>
+    <sys:String x:Key="Str_Perm_WrongPassword">這不是擁有者密碼。</sys:String>
+    <sys:String x:Key="Str_Perm_Unlocked">已接受擁有者密碼 - 此文件的所有操作皆已允許。</sys:String>
 </ResourceDictionary>
