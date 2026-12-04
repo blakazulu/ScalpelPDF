@@ -159,6 +159,100 @@ namespace Scalpel.Tests
         }
 
         [Fact]
+        public void TryUnlock_EmptyOwnerPassword_UnlocksWithEmptyString()
+        {
+            // Restrictions with no owner password at all (qpdf --encrypt "" "" writes these): the
+            // empty string IS the owner password. PdfSharpCore refuses to write such a file, so
+            // the fixture is built by hand.
+            string path = EmptyPasswordsRestrictedPdf(p: -12);
+            try
+            {
+                Assert.True(PdfPermissions.WriteOutNeedsUnlock(PdfPermissions.Read(path)));
+                Assert.True(PdfPermissions.TryUnlock(path, ""));
+                Assert.False(PdfPermissions.TryUnlock(path, "nope"));
+            }
+            finally { Cleanup(path); }
+        }
+
+        /// <summary>
+        /// A one-page PDF encrypted with the standard handler, revision 2 (40-bit RC4), where both
+        /// the user and the owner password are empty (PDF 32000-1 7.6.3.3/7.6.3.4, Algorithms 2-4).
+        /// It holds no strings or streams, so nothing else needs encrypting.
+        /// </summary>
+        private static string EmptyPasswordsRestrictedPdf(int p)
+        {
+            byte[] pad =
+            [
+                0x28, 0xBF, 0x4E, 0x5E, 0x4E, 0x75, 0x8A, 0x41, 0x64, 0x00, 0x4E, 0x56, 0xFF, 0xFA, 0x01, 0x08,
+                0x2E, 0x2E, 0x00, 0xB6, 0xD0, 0x68, 0x3E, 0x80, 0x2F, 0x0C, 0xA9, 0xFE, 0x64, 0x53, 0x69, 0x7A,
+            ];
+            byte[] id = [0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF, 0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF];
+            using var md5 = System.Security.Cryptography.MD5.Create();
+
+            // Algorithm 3: O = RC4(MD5(padded owner password)[0..5], padded user password).
+            byte[] ownerKey = new byte[5];
+            Array.Copy(md5.ComputeHash(pad), ownerKey, 5);
+            byte[] o = Rc4(ownerKey, pad);
+
+            // Algorithm 2: key = MD5(padded user password + O + P (LE) + ID[0])[0..5].
+            using var ms = new MemoryStream();
+            ms.Write(pad, 0, 32);
+            ms.Write(o, 0, 32);
+            ms.Write(BitConverter.GetBytes(p), 0, 4);
+            ms.Write(id, 0, id.Length);
+            byte[] key = new byte[5];
+            Array.Copy(md5.ComputeHash(ms.ToArray()), key, 5);
+
+            // Algorithm 4: U = RC4(key, padding).
+            byte[] u = Rc4(key, pad);
+
+            static string Hex(byte[] bytes) => BitConverter.ToString(bytes).Replace("-", "");
+            string[] objects =
+            [
+                "<< /Type /Catalog /Pages 2 0 R >>",
+                "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>",
+                $"<< /Filter /Standard /V 1 /R 2 /Length 40 /O <{Hex(o)}> /U <{Hex(u)}> /P {p} >>",
+            ];
+            var sb = new StringBuilder("%PDF-1.4\n");
+            var offsets = new int[objects.Length];
+            for (int i = 0; i < objects.Length; i++)
+            {
+                offsets[i] = sb.Length;
+                sb.Append($"{i + 1} 0 obj\n{objects[i]}\nendobj\n");
+            }
+            int xref = sb.Length;
+            sb.Append($"xref\n0 {objects.Length + 1}\n0000000000 65535 f\r\n");
+            foreach (int off in offsets) sb.Append($"{off:D10} 00000 n\r\n");
+            sb.Append($"trailer\n<< /Size {objects.Length + 1} /Root 1 0 R /Encrypt 4 0 R /ID [<{Hex(id)}> <{Hex(id)}>] >>\n");
+            sb.Append($"startxref\n{xref}\n%%EOF\n");
+
+            string path = Tmp();
+            File.WriteAllBytes(path, Latin1(sb.ToString()));
+            return path;
+        }
+
+        private static byte[] Rc4(byte[] key, byte[] data)
+        {
+            var s = new byte[256];
+            for (int i = 0; i < 256; i++) s[i] = (byte)i;
+            for (int i = 0, j = 0; i < 256; i++)
+            {
+                j = (j + s[i] + key[i % key.Length]) & 0xFF;
+                (s[i], s[j]) = (s[j], s[i]);
+            }
+            var output = new byte[data.Length];
+            for (int n = 0, i = 0, j = 0; n < data.Length; n++)
+            {
+                i = (i + 1) & 0xFF;
+                j = (j + s[i]) & 0xFF;
+                (s[i], s[j]) = (s[j], s[i]);
+                output[n] = (byte)(data[n] ^ s[(s[i] + s[j]) & 0xFF]);
+            }
+            return output;
+        }
+
+        [Fact]
         public void Read_Garbage_ReturnsAll()
         {
             string path = Tmp();
@@ -176,13 +270,54 @@ namespace Scalpel.Tests
         }
 
         [Fact]
-        public void Read_TruncatedEncryptDictionary_ReturnsAll()
+        public void Read_TruncatedEncryptDictionary_FailsClosed()
         {
+            // The file IS encrypted but its encryption dictionary does not parse: restricted.
             string path = Tmp();
             try
             {
                 File.WriteAllBytes(path, Latin1("%PDF-1.4\n5 0 obj\n<< /Filter /Standard /P -44 /R 3 /O (abc\ntrailer\n<< /Encrypt 5 0 R >>\n"));
-                Assert.Equal(PdfPermissionSet.All, PdfPermissions.Read(path));
+                Assert.Equal(PdfPermissionSet.None, PdfPermissions.Read(path));
+            }
+            finally { Cleanup(path); }
+        }
+
+        [Fact]
+        public void Read_EncryptWithoutP_FailsClosed()
+        {
+            string path = Tmp();
+            try
+            {
+                File.WriteAllBytes(path, Latin1(
+                    "%PDF-1.4\n4 0 obj\n<< /Filter /Standard /V 2 /R 3 /O (x) /U (y) >>\nendobj\ntrailer\n<< /Encrypt 4 0 R >>\n"));
+                Assert.Equal(PdfPermissionSet.None, PdfPermissions.Read(path));
+            }
+            finally { Cleanup(path); }
+        }
+
+        [Theory]
+        [InlineData("<< /Filter /Standard /V 2 /R 3 /P abc >>")]   // /P is not a number
+        [InlineData("<< /Filter /Standard /V 2 /R 3 /P -4 ")]      // dictionary never closes
+        public void Read_UnparsableP_FailsClosed(string dict)
+        {
+            string path = Tmp();
+            try
+            {
+                File.WriteAllBytes(path, Latin1("%PDF-1.4\n4 0 obj\n" + dict + "\nendobj\ntrailer\n<< /Encrypt 4 0 R >>\n"));
+                Assert.Equal(PdfPermissionSet.None, PdfPermissions.Read(path));
+            }
+            finally { Cleanup(path); }
+        }
+
+        [Fact]
+        public void Read_EncryptObjectMissing_FailsClosed()
+        {
+            // The trailer names an encryption dictionary that is not in the file.
+            string path = Tmp();
+            try
+            {
+                File.WriteAllBytes(path, Latin1("%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Encrypt 9 0 R >>\n"));
+                Assert.Equal(PdfPermissionSet.None, PdfPermissions.Read(path));
             }
             finally { Cleanup(path); }
         }
@@ -221,15 +356,16 @@ namespace Scalpel.Tests
         }
 
         [Fact]
-        public void Read_NonStandardSecurityHandler_ReturnsAll()
+        public void Read_NonStandardSecurityHandler_FailsClosed()
         {
-            // Public-key security keeps its permissions inside the encrypted recipients list.
+            // Public-key security keeps its permissions inside the encrypted recipients list, which
+            // Scalpel cannot read: the file is encrypted, so it is treated as restricted.
             string path = Tmp();
             try
             {
                 File.WriteAllBytes(path, Latin1(
                     "%PDF-1.4\n3 0 obj\n<< /Filter /Adobe.PubSec /V 4 /P -4 >>\nendobj\ntrailer\n<< /Encrypt 3 0 R >>\n"));
-                Assert.Equal(PdfPermissionSet.All, PdfPermissions.Read(path));
+                Assert.Equal(PdfPermissionSet.None, PdfPermissions.Read(path));
             }
             finally { Cleanup(path); }
         }

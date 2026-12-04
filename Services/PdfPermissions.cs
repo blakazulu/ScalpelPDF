@@ -25,33 +25,40 @@ namespace Scalpel.Services
 
     /// <summary>
     /// Reads the owner permissions (the <c>/P</c> flags of the standard security handler) from a
-    /// PDF and checks an owner password. WPF-free; every failure falls back to "allowed" per the
-    /// project's defensive-parsing convention, so a damaged file is never made unopenable here.
+    /// PDF and checks an owner password. WPF-free. A file with no encryption dictionary is
+    /// unrestricted (so a damaged unencrypted file is never made unopenable here), but an
+    /// ENCRYPTED file whose permissions cannot be read fails closed: it is treated as allowing
+    /// nothing until the owner password unlocks it.
     /// </summary>
     public static class PdfPermissions
     {
         /// <summary>
         /// The permissions recorded in <paramref name="path"/>'s <c>/Encrypt</c> dictionary.
-        /// Returns <see cref="PdfPermissionSet.All"/> for an unencrypted file, a non-standard
-        /// security handler, or anything that does not parse.
+        /// Returns <see cref="PdfPermissionSet.All"/> when the file has no <c>/Encrypt</c> entry
+        /// (unencrypted, missing, or not a PDF at all). Returns <see cref="PdfPermissionSet.None"/>
+        /// (fail closed) when the file IS encrypted but its permissions cannot be read: the
+        /// encryption dictionary is missing or does not parse, the security handler is not the
+        /// standard one, or <c>/P</c> is absent or not a number.
         /// <para>Parsed straight from the file bytes rather than through PdfSharpCore: the
         /// <c>/P</c> entry is stored unencrypted, so it can be read before (and without) the open
         /// password, and for every security revision including AES ones PdfSharpCore cannot open.</para>
         /// </summary>
         public static PdfPermissionSet Read(string path)
         {
+            bool encrypted = false;
             try
             {
                 if (string.IsNullOrEmpty(path) || !File.Exists(path)) return PdfPermissionSet.All;
                 var bytes = File.ReadAllBytes(path);
-                var dict = FindEncryptDictionary(bytes);
-                if (dict is null) return PdfPermissionSet.All;
+                var dict = FindEncryptDictionary(bytes, out encrypted);
+                if (!encrypted) return PdfPermissionSet.All;
+                if (dict is null) return PdfPermissionSet.None;
 
                 if (!dict.TryGetValue("Filter", out var filter) || filter != "/Standard")
-                    return PdfPermissionSet.All;
+                    return PdfPermissionSet.None;
                 if (!dict.TryGetValue("P", out var pText)
                     || !long.TryParse(pText, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long pLong))
-                    return PdfPermissionSet.All;
+                    return PdfPermissionSet.None;
 
                 int revision = 3;
                 if (dict.TryGetValue("R", out var rText)
@@ -63,7 +70,9 @@ namespace Scalpel.Services
             }
             catch
             {
-                return PdfPermissionSet.All;
+                // Set by FindEncryptDictionary before it parses anything, so a parse failure in an
+                // encrypted file still fails closed.
+                return encrypted ? PdfPermissionSet.None : PdfPermissionSet.All;
             }
         }
 
@@ -115,10 +124,12 @@ namespace Scalpel.Services
         /// reads true after a read-only open with the user password.)</para>
         /// <para>Limit: PdfSharpCore only decrypts RC4 files (/V 1-3). For AES files it throws,
         /// and this returns false - but Scalpel cannot open those files for editing either.</para>
+        /// <para>The empty string is a real attempt, not a refusal: a file can carry restrictions
+        /// with no owner password at all, and then "" is what unlocks it.</para>
         /// </summary>
         public static bool TryUnlock(string path, string ownerPassword)
         {
-            if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(ownerPassword)) return false;
+            if (string.IsNullOrEmpty(path) || ownerPassword is null) return false;
             try
             {
                 using var doc = PdfReader.Open(path, ownerPassword, PdfDocumentOpenMode.Modify);
@@ -137,10 +148,16 @@ namespace Scalpel.Services
         /// without the slash -> raw value text; nested values are skipped). The LAST
         /// <c>/Encrypt</c> entry in the file is used, since an incremental update appends a new
         /// trailer, and an indirect reference resolves to the LAST definition of that object for
-        /// the same reason. Returns null when the file has no usable <c>/Encrypt</c> entry.
+        /// the same reason.
+        /// <para><paramref name="present"/> is set to true as soon as a real <c>/Encrypt</c> entry
+        /// (an inline dictionary or an "n g R" reference) is found, BEFORE its dictionary is read,
+        /// so the caller can fail closed when the rest throws. Returns null when there is no such
+        /// entry (<paramref name="present"/> false) or when the referenced object is missing or is
+        /// not a dictionary (<paramref name="present"/> true).</para>
         /// </summary>
-        private static Dictionary<string, string>? FindEncryptDictionary(byte[] b)
+        private static Dictionary<string, string>? FindEncryptDictionary(byte[] b, out bool present)
         {
+            present = false;
             var key = Encoding.ASCII.GetBytes("/Encrypt");
             for (int at = LastIndexOf(b, key, b.Length - 1); at >= 0; at = LastIndexOf(b, key, at - 1))
             {
@@ -151,7 +168,10 @@ namespace Scalpel.Services
                 if (pos >= b.Length) continue;
 
                 if (StartsWith(b, pos, "<<"))
+                {
+                    present = true;
                     return ReadDictionary(b, ref pos);
+                }
 
                 if (!TryReadInt(b, ref pos, out int objNum)) continue;
                 SkipWhitespaceAndComments(b, ref pos);
@@ -159,6 +179,7 @@ namespace Scalpel.Services
                 SkipWhitespaceAndComments(b, ref pos);
                 if (pos >= b.Length || b[pos] != (byte)'R') continue;
 
+                present = true;
                 int body = FindObjectBody(b, objNum, gen);
                 if (body < 0) return null;
                 SkipWhitespaceAndComments(b, ref body);
