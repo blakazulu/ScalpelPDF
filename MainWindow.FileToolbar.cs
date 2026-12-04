@@ -350,11 +350,18 @@ namespace Scalpel
             // Guarantee the extension: the dialog only adds it when the typed
             // name has none, so "report.final" would be saved as a .final file.
             dlg.FileName = ChosenPath(dlg, "pdf");
+            string? burnedSource = null;
             try
             {
                 var indices = new List<int>();
                 foreach (PageThumbnailVm vm in selected) indices.Add(vm.PageIndex);
-                using var importDoc = PdfReader.Open(currentFile, PdfDocumentOpenMode.Import);
+                // Marks the user added but has not saved yet only exist as overlays, so read the
+                // pages from a temp copy with them burned in; with no marks the file on disk is
+                // already the document.
+                string source = currentFile;
+                if (_annotations.Values.Any(list => list.Count > 0))
+                    source = burnedSource = BuildWorkingSourceFile();
+                using var importDoc = PdfReader.Open(source, PdfDocumentOpenMode.Import);
                 var newDoc = new PdfDocument();
                 foreach (var idx in indices.OrderBy(i => i))
                     newDoc.AddPage(importDoc.Pages[idx]);
@@ -366,6 +373,12 @@ namespace Scalpel
             {
                 Scalpel.Services.Logger.Error("File", "extract.fail", "Extract failed", ex);
                 ScalpelDialog.Show(this, $"Split failed:\n{ex.Message}", "Scalpel", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                // importDoc is disposed by now (declared inside the try). The temp copy is
+                // single-use; the exit/close sweep would also catch it if this delete fails.
+                if (burnedSource is not null) { try { File.Delete(burnedSource); } catch { } }
             }
         }
 
