@@ -1,0 +1,340 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using PdfSharpCore.Pdf.IO;
+
+namespace Scalpel.Services
+{
+    /// <summary>
+    /// What the author of a PDF allows a reader to do, as Scalpel enforces it. A file without
+    /// encryption (or one whose security dictionary cannot be understood) allows everything.
+    /// </summary>
+    [Flags]
+    public enum PdfPermissionSet
+    {
+        None = 0,
+        Print = 1,
+        Modify = 2,
+        Extract = 4,
+        Annotate = 8,
+        FillForms = 16,
+        All = 31,
+    }
+
+    /// <summary>
+    /// Reads the owner permissions (the <c>/P</c> flags of the standard security handler) from a
+    /// PDF and checks an owner password. WPF-free; every failure falls back to "allowed" per the
+    /// project's defensive-parsing convention, so a damaged file is never made unopenable here.
+    /// </summary>
+    public static class PdfPermissions
+    {
+        /// <summary>
+        /// The permissions recorded in <paramref name="path"/>'s <c>/Encrypt</c> dictionary.
+        /// Returns <see cref="PdfPermissionSet.All"/> for an unencrypted file, a non-standard
+        /// security handler, or anything that does not parse.
+        /// <para>Parsed straight from the file bytes rather than through PdfSharpCore: the
+        /// <c>/P</c> entry is stored unencrypted, so it can be read before (and without) the open
+        /// password, and for every security revision including AES ones PdfSharpCore cannot open.</para>
+        /// </summary>
+        public static PdfPermissionSet Read(string path)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(path) || !File.Exists(path)) return PdfPermissionSet.All;
+                var bytes = File.ReadAllBytes(path);
+                var dict = FindEncryptDictionary(bytes);
+                if (dict is null) return PdfPermissionSet.All;
+
+                if (!dict.TryGetValue("Filter", out var filter) || filter != "/Standard")
+                    return PdfPermissionSet.All;
+                if (!dict.TryGetValue("P", out var pText)
+                    || !long.TryParse(pText, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long pLong))
+                    return PdfPermissionSet.All;
+
+                int revision = 3;
+                if (dict.TryGetValue("R", out var rText)
+                    && int.TryParse(rText, NumberStyles.None, CultureInfo.InvariantCulture, out int r))
+                    revision = r;
+
+                // Some writers store /P as the unsigned 32-bit value; the bit pattern is what counts.
+                return FromP(unchecked((int)(uint)(pLong & 0xFFFFFFFF)), revision);
+            }
+            catch
+            {
+                return PdfPermissionSet.All;
+            }
+        }
+
+        /// <summary>
+        /// Maps a <c>/P</c> value to Scalpel's permission set (PDF 32000-1, Table 22; bits are
+        /// numbered from 1): bit 3 print, bit 4 modify, bit 5 copy/extract, bit 6 add or modify
+        /// annotations (which also covers filling forms), bit 9 fill in form fields even when bit 6
+        /// is clear. Bit 9 only exists from revision 3 on; in revision 2 it is a reserved 1, so form
+        /// filling follows bit 6 there.
+        /// </summary>
+        public static PdfPermissionSet FromP(int p, int revision)
+        {
+            bool Bit(int n) => (p & (1 << (n - 1))) != 0;
+
+            var set = PdfPermissionSet.None;
+            if (Bit(3)) set |= PdfPermissionSet.Print;
+            if (Bit(4)) set |= PdfPermissionSet.Modify;
+            if (Bit(5)) set |= PdfPermissionSet.Extract;
+            if (Bit(6)) set |= PdfPermissionSet.Annotate;
+            if (Bit(6) || (revision >= 3 && Bit(9))) set |= PdfPermissionSet.FillForms;
+            return set;
+        }
+
+        /// <summary>
+        /// True only when <paramref name="ownerPassword"/> opens <paramref name="path"/> with owner
+        /// rights.
+        /// <para>How: PdfSharpCore's standard security handler can tell the two passwords apart.
+        /// It first authenticates the password as the OWNER password against <c>/O</c> (PDF
+        /// 32000-1 7.6.3.4, Algorithm 7), then as the user password against <c>/U</c>, and it only
+        /// lets a <see cref="PdfDocumentOpenMode.Modify"/> open succeed with the owner password -
+        /// the user password alone throws "the owner password is required". So a successful
+        /// Modify open is the proof. (Its <c>HasOwnerPermissions</c> flag is NOT used: it also
+        /// reads true after a read-only open with the user password.)</para>
+        /// <para>Limit: PdfSharpCore only decrypts RC4 files (/V 1-3). For AES files it throws,
+        /// and this returns false - but Scalpel cannot open those files for editing either.</para>
+        /// </summary>
+        public static bool TryUnlock(string path, string ownerPassword)
+        {
+            if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(ownerPassword)) return false;
+            try
+            {
+                using var doc = PdfReader.Open(path, ownerPassword, PdfDocumentOpenMode.Modify);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        // ---- raw /Encrypt lookup -----------------------------------------------------------------
+
+        /// <summary>
+        /// Finds the document's encryption dictionary and returns its top-level entries (key
+        /// without the slash -> raw value text; nested values are skipped). The LAST
+        /// <c>/Encrypt</c> entry in the file is used, since an incremental update appends a new
+        /// trailer, and an indirect reference resolves to the LAST definition of that object for
+        /// the same reason. Returns null when the file has no usable <c>/Encrypt</c> entry.
+        /// </summary>
+        private static Dictionary<string, string>? FindEncryptDictionary(byte[] b)
+        {
+            var key = Encoding.ASCII.GetBytes("/Encrypt");
+            for (int at = LastIndexOf(b, key, b.Length - 1); at >= 0; at = LastIndexOf(b, key, at - 1))
+            {
+                int pos = at + key.Length;
+                // "/EncryptMetadata" (a key INSIDE the encryption dictionary) is a different name.
+                if (pos < b.Length && IsRegular(b[pos])) continue;
+                SkipWhitespaceAndComments(b, ref pos);
+                if (pos >= b.Length) continue;
+
+                if (StartsWith(b, pos, "<<"))
+                    return ReadDictionary(b, ref pos);
+
+                if (!TryReadInt(b, ref pos, out int objNum)) continue;
+                SkipWhitespaceAndComments(b, ref pos);
+                if (!TryReadInt(b, ref pos, out int gen)) continue;
+                SkipWhitespaceAndComments(b, ref pos);
+                if (pos >= b.Length || b[pos] != (byte)'R') continue;
+
+                int body = FindObjectBody(b, objNum, gen);
+                if (body < 0) return null;
+                SkipWhitespaceAndComments(b, ref body);
+                if (!StartsWith(b, body, "<<")) return null;
+                return ReadDictionary(b, ref body);
+            }
+            return null;
+        }
+
+        /// <summary>Position just after the last "<paramref name="num"/> <paramref name="gen"/> obj"
+        /// header in the file, or -1.</summary>
+        private static int FindObjectBody(byte[] b, int num, int gen)
+        {
+            var digits = Encoding.ASCII.GetBytes(num.ToString(CultureInfo.InvariantCulture));
+            for (int at = LastIndexOf(b, digits, b.Length - 1); at >= 0; at = LastIndexOf(b, digits, at - 1))
+            {
+                if (at > 0 && IsRegular(b[at - 1])) continue;   // part of a longer number or name
+                int pos = at;
+                if (!TryReadInt(b, ref pos, out int n) || n != num) continue;
+                if (!SkipWhitespace(b, ref pos)) continue;
+                if (!TryReadInt(b, ref pos, out int g) || g != gen) continue;
+                if (!SkipWhitespace(b, ref pos)) continue;
+                if (!StartsWith(b, pos, "obj")) continue;
+                pos += 3;
+                if (pos < b.Length && IsRegular(b[pos])) continue;
+                return pos;
+            }
+            return -1;
+        }
+
+        /// <summary>Reads the dictionary starting at "&lt;&lt;" at <paramref name="pos"/>.
+        /// Throws on malformed input (the caller treats that as "unreadable").</summary>
+        private static Dictionary<string, string> ReadDictionary(byte[] b, ref int pos)
+        {
+            var result = new Dictionary<string, string>(StringComparer.Ordinal);
+            Expect(b, ref pos, "<<");
+            while (true)
+            {
+                SkipWhitespaceAndComments(b, ref pos);
+                if (pos >= b.Length) throw new FormatException("unterminated dictionary");
+                if (StartsWith(b, pos, ">>")) { pos += 2; return result; }
+                if (b[pos] != (byte)'/') throw new FormatException("dictionary key expected");
+                string key = ReadName(b, ref pos).Substring(1);
+                SkipWhitespaceAndComments(b, ref pos);
+                result[key] = ReadValue(b, ref pos);
+            }
+        }
+
+        /// <summary>Reads one value; names and numbers come back as text, compound values are
+        /// skipped and returned as an empty string.</summary>
+        private static string ReadValue(byte[] b, ref int pos)
+        {
+            if (pos >= b.Length) throw new FormatException("value expected");
+            byte c = b[pos];
+            if (c == (byte)'/') return ReadName(b, ref pos);
+            if (StartsWith(b, pos, "<<")) { ReadDictionary(b, ref pos); return ""; }
+            if (c == (byte)'<') { SkipHexString(b, ref pos); return ""; }
+            if (c == (byte)'(') { SkipLiteralString(b, ref pos); return ""; }
+            if (c == (byte)'[') { SkipArray(b, ref pos); return ""; }
+
+            string token = ReadToken(b, ref pos);
+            if (token.Length == 0) throw new FormatException("value expected");
+            // "12 0 R": an indirect reference. Report it as such so it is never read as a number.
+            int save = pos;
+            SkipWhitespaceAndComments(b, ref pos);
+            if (TryReadInt(b, ref pos, out _))
+            {
+                SkipWhitespaceAndComments(b, ref pos);
+                if (pos < b.Length && b[pos] == (byte)'R' && (pos + 1 >= b.Length || !IsRegular(b[pos + 1])))
+                {
+                    pos++;
+                    return "ref";
+                }
+            }
+            pos = save;
+            return token;
+        }
+
+        private static void SkipArray(byte[] b, ref int pos)
+        {
+            pos++;   // '['
+            while (true)
+            {
+                SkipWhitespaceAndComments(b, ref pos);
+                if (pos >= b.Length) throw new FormatException("unterminated array");
+                if (b[pos] == (byte)']') { pos++; return; }
+                ReadValue(b, ref pos);
+            }
+        }
+
+        private static void SkipHexString(byte[] b, ref int pos)
+        {
+            int end = Array.IndexOf(b, (byte)'>', pos + 1);
+            if (end < 0) throw new FormatException("unterminated hex string");
+            pos = end + 1;
+        }
+
+        private static void SkipLiteralString(byte[] b, ref int pos)
+        {
+            int depth = 0;
+            for (; pos < b.Length; pos++)
+            {
+                byte c = b[pos];
+                if (c == (byte)'\\') { pos++; continue; }   // escaped byte, including \( and \)
+                if (c == (byte)'(') depth++;
+                else if (c == (byte)')' && --depth == 0) { pos++; return; }
+            }
+            throw new FormatException("unterminated literal string");
+        }
+
+        private static string ReadName(byte[] b, ref int pos)
+        {
+            int start = pos++;   // the '/'
+            while (pos < b.Length && IsRegular(b[pos])) pos++;
+            return Encoding.ASCII.GetString(b, start, pos - start);
+        }
+
+        private static string ReadToken(byte[] b, ref int pos)
+        {
+            int start = pos;
+            while (pos < b.Length && IsRegular(b[pos])) pos++;
+            return Encoding.ASCII.GetString(b, start, pos - start);
+        }
+
+        private static bool TryReadInt(byte[] b, ref int pos, out int value)
+        {
+            value = 0;
+            int start = pos;
+            while (pos < b.Length && b[pos] >= (byte)'0' && b[pos] <= (byte)'9') pos++;
+            if (pos == start || pos - start > 10) { pos = start; return false; }
+            if (pos < b.Length && IsRegular(b[pos])) { pos = start; return false; }
+            if (!int.TryParse(Encoding.ASCII.GetString(b, start, pos - start), NumberStyles.None,
+                              CultureInfo.InvariantCulture, out value)) { pos = start; return false; }
+            return true;
+        }
+
+        private static void Expect(byte[] b, ref int pos, string s)
+        {
+            if (!StartsWith(b, pos, s)) throw new FormatException($"'{s}' expected");
+            pos += s.Length;
+        }
+
+        /// <summary>Skips at least one whitespace byte; false when there was none.</summary>
+        private static bool SkipWhitespace(byte[] b, ref int pos)
+        {
+            int start = pos;
+            while (pos < b.Length && IsWhitespace(b[pos])) pos++;
+            return pos > start;
+        }
+
+        private static void SkipWhitespaceAndComments(byte[] b, ref int pos)
+        {
+            while (pos < b.Length)
+            {
+                if (IsWhitespace(b[pos])) { pos++; continue; }
+                if (b[pos] == (byte)'%')
+                {
+                    while (pos < b.Length && b[pos] != (byte)'\n' && b[pos] != (byte)'\r') pos++;
+                    continue;
+                }
+                break;
+            }
+        }
+
+        private static bool StartsWith(byte[] b, int pos, string s)
+        {
+            if (pos < 0 || pos + s.Length > b.Length) return false;
+            for (int i = 0; i < s.Length; i++)
+                if (b[pos + i] != (byte)s[i]) return false;
+            return true;
+        }
+
+        /// <summary>Last index of <paramref name="needle"/> starting at or before <paramref name="from"/>.</summary>
+        private static int LastIndexOf(byte[] hay, byte[] needle, int from)
+        {
+            for (int i = Math.Min(from, hay.Length - needle.Length); i >= 0; i--)
+            {
+                if (hay[i] != needle[0]) continue;
+                int k = 1;
+                while (k < needle.Length && hay[i + k] == needle[k]) k++;
+                if (k == needle.Length) return i;
+            }
+            return -1;
+        }
+
+        // PDF 32000-1 7.2.2: white-space and delimiter characters; everything else is "regular".
+        private static bool IsWhitespace(byte c) => c is 0 or 9 or 10 or 12 or 13 or 32;
+
+        private static bool IsDelimiter(byte c) =>
+            c is (byte)'(' or (byte)')' or (byte)'<' or (byte)'>' or (byte)'[' or (byte)']'
+              or (byte)'{' or (byte)'}' or (byte)'/' or (byte)'%';
+
+        private static bool IsRegular(byte c) => !IsWhitespace(c) && !IsDelimiter(c);
+    }
+}

@@ -52,6 +52,7 @@
     <Compile Include="..\Services\TransformService.cs" Link="Services\TransformService.cs" />
     <Compile Include="..\Services\PageRotation.cs" Link="Services\PageRotation.cs" />
     <Compile Include="..\Services\PdfEncryptionService.cs" Link="Services\PdfEncryptionService.cs" />
+    <Compile Include="..\Services\PdfPermissions.cs" Link="Services\PdfPermissions.cs" />
     <Compile Include="..\Services\PdfSigningService.cs" Link="Services\PdfSigningService.cs" />
     <Compile Include="..\Services\Signing\WindowsCertificateStore.cs" Link="Services\Signing\WindowsCertificateStore.cs" />
     <Compile Include="..\Services\MetadataSanitizer.cs" Link="Services\MetadataSanitizer.cs" />
