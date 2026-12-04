@@ -378,7 +378,7 @@ namespace Scalpel
             {
                 // importDoc is disposed by now (declared inside the try). The temp copy is
                 // single-use; the exit/close sweep would also catch it if this delete fails.
-                if (burnedSource is not null) { try { File.Delete(burnedSource); } catch { } }
+                if (burnedSource is not null) App.ReleaseTempFile(burnedSource);
             }
         }
 

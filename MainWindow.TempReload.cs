@@ -116,6 +116,28 @@ namespace Scalpel
             foreach (var entry in kept) stack.Push(entry);
         }
 
+        /// <summary>
+        /// Deletes working copies a temp reload has just replaced. Only the ACTIVE session's own
+        /// files are ever considered. Undo/redo entries hold document BYTES (<c>UndoEntry.DocBytes</c>),
+        /// not paths, so they never pin a file; what can still point at a file is the session's
+        /// current and original paths, its permission source, its thumbnail source and (for a
+        /// deferred tab) the path it will load - all passed to <see cref="TempReleasePolicy"/>.
+        /// <see cref="App.ReleaseTempFile"/> only deletes registered temp paths, so the user's real
+        /// document is never touched even if it was the previous working file.
+        /// </summary>
+        private void ReleaseSupersededTemps(params string?[] candidates)
+        {
+            var referenced = new List<string>();
+            foreach (var r in new[] { _s.PermissionSource, _s.ThumbsForPath, _s.DeferredPath })
+                if (!string.IsNullOrEmpty(r)) referenced.Add(r!);
+            foreach (var c in candidates)
+            {
+                if (string.IsNullOrEmpty(c)) continue;
+                if (TempReleasePolicy.CanDelete(c!, _currentFile, _originalFile, referenced))
+                    App.ReleaseTempFile(c);
+            }
+        }
+
         private void SaveTempAndReload(bool keepAnnotations = false)
         {
             if (_doc is null || _currentFile is null) return;
@@ -144,6 +166,9 @@ namespace Scalpel
                 Scalpel.Services.PageRotation.Set(doc.Pages[i], 0);
             }
 
+            // The working file this reload supersedes; released once the new one is in place.
+            string? previousFile = _currentFile;
+            string? intermediateFile = null;   // a "temp" file replaced by its PDFium-fixed copy
             var tempPath = App.MakeTempFile("temp", _s.Id);
             try
             {
@@ -179,6 +204,7 @@ namespace Scalpel
                 var fixedPath = App.MakeTempFile("fixed", _s.Id);
                 if (!TryPdfiumSaveWithZeroRotations(tempPath, fixedPath))
                     throw; // PDFium also failed — re-throw original reopen error
+                intermediateFile = tempPath;
                 tempPath = fixedPath;
                 _doc = PdfReader.Open(tempPath, PdfDocumentOpenMode.Modify);
             }
@@ -194,6 +220,10 @@ namespace Scalpel
                 PageList.SelectedIndex = selectedIdx;
             else if (PageList.Items.Count > 0)
                 PageList.SelectedIndex = 0;
+
+            // The reload worked: the previous working copy (and the unfixed intermediate) are dead
+            // weight now. RefreshPageList above already cancelled the old thumbnail loader.
+            ReleaseSupersededTemps(previousFile, intermediateFile);
 
             // In Continuous view the strip caches one rendered slot per page. After a
             // page-modifying reload (e.g. crop) it must be rebuilt so the main view reflects the

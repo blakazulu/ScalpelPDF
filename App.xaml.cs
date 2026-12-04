@@ -864,6 +864,28 @@ namespace Scalpel
             foreach (var f in list) { try { File.Delete(f); } catch { } }
         }
 
+        /// <summary>Deletes ONE temp file made by <see cref="MakeTempFile(string)"/> and stops
+        /// tracking it, so the tab-close and exit sweeps do not try it again. Only registered temp
+        /// paths are touched - anything else (the user's own file, a path from another source) is
+        /// left alone. If the delete fails (a reader still has it open) the file stays registered
+        /// and the later sweep retries. The caller decides whether the file is still referenced
+        /// (<see cref="Scalpel.Services.TempReleasePolicy"/>).</summary>
+        internal static void ReleaseTempFile(string? path)
+        {
+            if (string.IsNullOrEmpty(path)) return;
+            lock (_sessionTemps)
+            {
+                int at = _sessionTemps.FindIndex(f => string.Equals(f, path, StringComparison.OrdinalIgnoreCase));
+                if (at < 0) return;
+                try { File.Delete(_sessionTemps[at]); }
+                catch { return; }   // still locked: keep it registered for the sweep
+                var registered = _sessionTemps[at];
+                _sessionTemps.RemoveAt(at);
+                foreach (var list in _ownedTemps.Values)
+                    list.RemoveAll(f => string.Equals(f, registered, StringComparison.OrdinalIgnoreCase));
+            }
+        }
+
         /// <summary>Deletes all temp files registered this session (best-effort).</summary>
         internal static void CleanupSessionTemps()
         {
