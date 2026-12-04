@@ -76,9 +76,9 @@ has a Redact entry.
 
 | Upstream change | Verdict | Note |
 |---|---|---|
-| 1.9.1: redaction removes covered vector content and sensitive descriptions; refuses output when form values or descriptions cannot be safely removed | **Verify** | Check whether Scalpel's redaction leaves text in form field values, annotation contents, and XMP or document-info descriptions. |
-| 1.9.1: marks survive page edits and Undo | **Verify** | Scalpel keeps redaction marks as overlays until save. Check what happens after a page move or delete. |
-| 1.9.4: Rasterize Region removes the text inside the box | **Verify** | Scalpel has a `Rasterize` path in `PdfCompressionService` and page rasterization in `DocnetPageRasterizer`. Check whether a region rasterize leaves the underlying text extractable. |
+| 1.9.1: redaction removes covered vector content and sensitive descriptions; refuses output when form values or descriptions cannot be safely removed | **Not affected** (checked, Task 2) | Check whether Scalpel's redaction leaves text in form field values, annotation contents, and XMP or document-info descriptions. |
+| 1.9.1: marks survive page edits and Undo | **Fixed (Task 1)** | Scalpel keeps redaction marks as overlays until save. Check what happens after a page move or delete. |
+| 1.9.4: Rasterize Region removes the text inside the box | **Not affected** (no such feature) | Scalpel has a `Rasterize` path in `PdfCompressionService` and page rasterization in `DocnetPageRasterizer`. Check whether a region rasterize leaves the underlying text extractable. |
 
 ### 3.2 Protected files and owner permissions (1.9.1, 1.9.2)
 
@@ -86,18 +86,18 @@ Scalpel's open path reads encrypted files through PdfSharpCore and decrypts to a
 
 | Upstream change | Verdict | Note |
 |---|---|---|
-| 1.9.2: follows the owner's limits when saving, printing and exporting (a user-password-only open applies the permissions; the owner password lifts them) | **Verify** | Scalpel's `PdfEncryptionService` and `PdfSaveGuard` are involved. Check that a permissions-restricted file cannot be saved, printed or exported by Scalpel without the owner password. |
-| 1.9.1: protected-file handling; protected PDFs request their password and decrypt readable content | **Verify** | Compare with Scalpel's Modify, ReadOnly, Import-copy and PDFium fallback chain. |
-| 1.8.91 and 1.9.5: security round (crypto dependency update, forwarded-open restrictions, installer folder checks) | **Verify** | Scalpel's single-instance pipe (`SingleInstance.cs`) forwards command lines. Check that it is limited to the same Windows account. |
+| 1.9.2: follows the owner's limits when saving, printing and exporting (a user-password-only open applies the permissions; the owner password lifts them) | **Fixed (Task 3)** | Scalpel's `PdfEncryptionService` and `PdfSaveGuard` are involved. Check that a permissions-restricted file cannot be saved, printed or exported by Scalpel without the owner password. |
+| 1.9.1: protected-file handling; protected PDFs request their password and decrypt readable content | **Not changed** (fallback chain preserved) | Compare with Scalpel's Modify, ReadOnly, Import-copy and PDFium fallback chain. |
+| 1.8.91 and 1.9.5: security round (crypto dependency update, forwarded-open restrictions, installer folder checks) | **Fixed (Task 4)** | Scalpel's single-instance pipe (`SingleInstance.cs`) forwards command lines. Check that it is limited to the same Windows account. |
 
 ### 3.3 Saving, edits and undo (1.8.70, 1.8.80, 1.9.1, 1.9.2)
 
 | Upstream change | Verdict | Note |
 |---|---|---|
-| 1.8.70: page delete keeps annotations on retained pages | **Verify** | Scalpel's `PageSelection` and `SaveAnnotations` flow. Check annotations on pages after a deleted page. |
+| 1.8.70: page delete keeps annotations on retained pages | **Fixed (Task 1)** | Scalpel's `PageSelection` and `SaveAnnotations` flow. Check annotations on pages after a deleted page. |
 | 1.8.80: Hebrew letter order preserved when saving text placed on a PDF (#435) | **Port - done (Task 8)** | Tests showed `BidiReorder.ToVisual` was affected: "shalom 123 abc" saved as "123 abc shalom" (the number and the English word swapped places), and brackets around Hebrew were not mirrored. Rewritten to follow the UAX #9 rules (W4, W5, W7, N1, N2, L2, L4). Covered by `BidiReorderTests` and `MultilingualPdfTests`. |
 | 1.9.2: lets the user edit recognized text on scans | **Idea** | Scalpel OCR writes an invisible text layer. Editing it would be a new feature. |
-| 1.9.1: edits kept through saves and exports | **Verify** | Check Scalpel's "unsaved annotations survive export" behaviour across Save As and Extract Pages. |
+| 1.9.1: edits kept through saves and exports | **Fixed (Task 6)** | Check Scalpel's "unsaved annotations survive export" behaviour across Save As and Extract Pages. |
 
 ### 3.4 OCR (1.9.0, 1.9.8)
 
@@ -105,10 +105,10 @@ Scalpel has `OcrService`, `TesseractCliOcrEngine` and `OcrAssets`.
 
 | Upstream change | Verdict | Note |
 |---|---|---|
-| 1.9.8: OCR sets its thresholds locally so a gray scan on a white page reads | **Verify** | Check Scalpel's binarization or threshold settings in `OcrService`. |
-| 1.9.8: a sharp scan keeps its detail when a low-resolution background is the page's largest image | **Verify** | Relevant if Scalpel picks the largest image on a page for rasterization. |
-| 1.9.8: OCR near the source resolution so pasted spreadsheets read whole columns | **Verify** | Check `RecognizeRegionText` (OCR Region). Its render resolution may be too low for dense columns. |
-| 1.9.0: OCR checks installed languages and keeps the Tesseract fallback for invalid models | **Verify** | Check `OcrAssets` language checks. Relevant to the OCR installer bundle TODO in memory. |
+| 1.9.8: OCR sets its thresholds locally so a gray scan on a white page reads | **Fixed (Task 10)** | Check Scalpel's binarization or threshold settings in `OcrService`. |
+| 1.9.8: a sharp scan keeps its detail when a low-resolution background is the page's largest image | **Not checked** | Relevant if Scalpel picks the largest image on a page for rasterization. |
+| 1.9.8: OCR near the source resolution so pasted spreadsheets read whole columns | **Not checked** | Check `RecognizeRegionText` (OCR Region). Its render resolution may be too low for dense columns. |
+| 1.9.0: OCR checks installed languages and keeps the Tesseract fallback for invalid models | **Fixed (Task 10)** | Check `OcrAssets` language checks. Relevant to the OCR installer bundle TODO in memory. |
 
 ### 3.5 Tabs and temp files (1.8.80, 1.9.1, 1.9.7, 1.9.8)
 
@@ -116,22 +116,22 @@ Scalpel already deletes per-tab temp files on close (`App.ReleaseTempFiles(owner
 
 | Upstream change | Verdict | Note |
 |---|---|---|
-| 1.9.8 (#495): closing a window releases its tabs' temp copies; a saved tab keeps at most two; a finished save deletes its temp copies at once | **Verify** | Check Scalpel's temp handling after Save. Scalpel's per-session release already covers close; check the save path. |
-| 1.8.80: closing inactive tabs keeps the active document and sidebar | **Verify** | Check `CloseMany` for the active-tab selection. |
-| 1.9.5: session restore | **Verify** | Scalpel already has `TryRestoreOpenTabs()` and deferred tabs. Compare behaviour for a restored tab whose file has moved. |
+| 1.9.8 (#495): closing a window releases its tabs' temp copies; a saved tab keeps at most two; a finished save deletes its temp copies at once | **Fixed (Task 7)** | Check Scalpel's temp handling after Save. Scalpel's per-session release already covers close; check the save path. |
+| 1.8.80: closing inactive tabs keeps the active document and sidebar | **Not affected** (`CloseSession` leaves the active session untouched) | Check `CloseMany` for the active-tab selection. |
+| 1.9.5: session restore | **Fixed (Task 11)** (a moved file closes with one message; startup restore already dropped missing files) | Scalpel already has `TryRestoreOpenTabs()` and deferred tabs. Compare behaviour for a restored tab whose file has moved. |
 | 1.9.5: moving tabs between windows | **Idea** | Scalpel is single-window. Not a port. |
-| 1.9.1 and 1.9.8: a tab that has not loaded opens its document when dragged | **Verify** | Scalpel has deferred tabs. Check drag-out of a deferred tab. |
+| 1.9.1 and 1.9.8: a tab that has not loaded opens its document when dragged | **Open** (not in this round) | Scalpel has deferred tabs. Check drag-out of a deferred tab. |
 
 ### 3.6 Explorer, command line and installer (1.8.71, 1.9.7, 1.9.8)
 
 | Upstream change | Verdict | Note |
 |---|---|---|
-| 1.9.7 (#513): Explorer hands the whole selection and its Shift state through a DelegateExecute handler | **Verify** | Scalpel is registered as a `.pdf` handler through the manifest or installer. Check how it receives multi-selection. |
-| 1.9.7: clears week-old Explorer zip copies from temp at startup | **Verify** | Scalpel's `CleanupStaleTemps` is PID-aware. Check that no equivalent file is missed. |
+| 1.9.7 (#513): Explorer hands the whole selection and its Shift state through a DelegateExecute handler | **Open** (not in this round) | Scalpel is registered as a `.pdf` handler through the manifest or installer. Check how it receives multi-selection. |
+| 1.9.7: clears week-old Explorer zip copies from temp at startup | **Open** (not in this round) | Scalpel's `CleanupStaleTemps` is PID-aware. Check that no equivalent file is missed. |
 | 1.8.71: CLI commands for rotate, delete, reorder, blank pages, duplicate, details, search | **Idea** | Scalpel has no CLI. A CLI would be a new feature. |
 | 1.9.0: batch and CLI workflows report bad usage with exit code 2 | **Skip** | Only relevant if a CLI is added. |
-| 1.8.71: installer retries when Windows keeps the old files open | **Verify** | Scalpel's uninstall and deferred directory wipe (`Installer.cs`) is the equivalent. Check the update path. |
-| 1.9.5 and 1.9.1: update helpers run only from Windows' own module folder; an update installs only a verified signed release | **Verify** | Scalpel's `Update.cs` checks the download. Compare with upstream's checksum and signature rules in the 1.9.5 release notes (CHANGELOG `Security`). |
+| 1.8.71: installer retries when Windows keeps the old files open | **Open** (not in this round) | Scalpel's uninstall and deferred directory wipe (`Installer.cs`) is the equivalent. Check the update path. |
+| 1.9.5 and 1.9.1: update helpers run only from Windows' own module folder; an update installs only a verified signed release | **Not affected** (update is notify-only; links restricted to trusted hosts, Task 5) | Scalpel's `Update.cs` checks the download. Compare with upstream's checksum and signature rules in the 1.9.5 release notes (CHANGELOG `Security`). |
 
 ### 3.7 Theme, UI and dialog behaviour (1.8.90, 1.8.91, 1.9.4 to 1.9.8)
 
@@ -140,9 +140,9 @@ are candidates.
 
 | Upstream change | Verdict | Note |
 |---|---|---|
-| 1.8.91: crash when opening the theme picker in the packaged app | **Verify** | Check Scalpel's `ThemeManager` in the MSIX build. |
-| 1.9.8: safe-default prompts put the accent on the safe answer and paint the destructive one red | **Idea** | Scalpel's `ScalpelDialog`. Small, but a design decision, so present it first. |
-| 1.9.8: Esc and Enter in choice prompts | **Verify** | Check `ScalpelDialog` key handling. |
+| 1.8.91: crash when opening the theme picker in the packaged app | **Not affected** (pack URIs, try/catch-wrapped registry access) | Check Scalpel's `ThemeManager` in the MSIX build. |
+| 1.9.8: safe-default prompts put the accent on the safe answer and paint the destructive one red | **Fixed (Task 9)** | Scalpel's `ScalpelDialog`. Small, but a design decision, so present it first. |
+| 1.9.8: Esc and Enter in choice prompts | **Fixed (Task 9)** | Check `ScalpelDialog` key handling. |
 | 1.9.7: Insert Pages keeps its Before or After choice; pages name pictures the source left out | **Skip** | Scalpel has no Insert Pages from another file in this form. |
 | 1.9.4: the tool menu floats over the page | **Skip** | Scalpel uses the ribbon. |
 | 1.9.5: session restore, status bar and Trash Polka theme | **Skip** | Theme is a design decision. |
@@ -170,20 +170,24 @@ These depend on `KillerPDF.Engine` and have no Scalpel equivalent to fix:
 
 ## 4. Next steps
 
-1. Work the **Port** items first: the Hebrew save order (3.3), then the Verify items in redaction (3.1) and protected files (3.2), since those are security-relevant.
-2. Each Verify item needs a reproduction in a test or the E2E harness before it is marked as a bug. Ask before running the E2E suite (see memory).
-3. Ideas go to the user for a decision. Nothing in section 3.9 should be started without one.
+The Port and Verify items are resolved; see section 5 for outcomes. Still open:
+
+1. The items marked **Open** in section 3 (Explorer multi-select, zip temp cleanup, installer retry, drag of a deferred tab) and the follow-ups at the end of section 5.
+2. Rows marked **Not checked** (3.4, low-resolution background and near-source-resolution OCR) need a reproduction before they count as bugs. Ask before running the E2E suite (see memory).
+3. Ideas in section 3.9 go to the user for a decision; none should be started without one.
 
 ---
 
 ## 5. Outcome of the 2026-12 fix round
 
-All Verify and Port items above were checked. Results (task numbers refer to the fix program):
+Verdicts in section 3 are now updated in place. Summary of what was checked and fixed (task numbers refer to the fix program):
 
 | Item | Outcome |
 |---|---|
 | 3.1 redaction on rotated pages, redacted pages drop annotations, widgets and Info metadata | **Not affected** (task 2). Already correct; now covered by `RedactionGeometry` and redaction tests. |
 | 3.1 Rasterize Region | **Not affected.** Scalpel has no such feature; Flatten and Compress output image-only pages. |
+| 3.1 marks survive page edits | **Fixed** (task 1): redaction marks are highlight annotations, so the page delete, move and insert fix covers them. |
+| 3.2 protected-file fallback chain | **Not changed** (preserved). |
 | 3.2 owner permissions, owner-password unlock, security round | **Fixed** (task 3): print, modify, extract, annotate and fill-forms limits are enforced; the owner password unlocks per tab; every write-out of a restricted PDF needs it; merge checks restricted inputs; unreadable security fails closed. Single-instance pipe restricted to the current user: **Fixed** (task 4). |
 | 3.3 page delete keeps annotations | **Fixed** (task 1): delete, move, insert and drag-reorder keep unsaved annotations. |
 | 3.3 edits kept through saves and exports | **Fixed** (task 6): Extract Pages includes unsaved annotations; Save As was already fine. |
@@ -193,9 +197,10 @@ All Verify and Port items above were checked. Results (task numbers refer to the
 | 3.5 closing inactive tabs | **Not affected.** `CloseSession` leaves the active session untouched. |
 | 3.5 restored tab whose file moved | **Fixed** (task 11): closes with one message. |
 | 3.6 update links | **Fixed** (task 5): only trusted https hosts are opened. |
+| 3.6 update signature or checksum rules | **Not affected**: Scalpel's update is notify-only and opens a trusted link (task 5). |
 | 3.7 Esc and Enter, safe-default prompts | **Fixed** (task 9): Enter on a save prompt saves, destructive prompts default to No, dialog buttons are localized. |
 | 3.7 MSIX theme crash | **Not affected.** Pack URIs and try/catch-wrapped registry access. |
-| Explorer multi-select (#513), zip temp cleanup, installer retry, drag of a deferred tab, session restore of moved files at launch | **Open (not in this round).** |
+| Explorer multi-select (#513), zip temp cleanup, installer retry, drag of a deferred tab | **Open (not in this round).** |
 
 Open follow-ups:
 
