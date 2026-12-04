@@ -368,9 +368,10 @@ namespace Scalpel
             {
                 var indices = new List<int>();
                 foreach (PageThumbnailVm vm in selected) indices.Add(vm.PageIndex);
+                var newToOld = AnnotationPageRemap.ForDelete(doc.PageCount, indices);
                 foreach (var idx in indices.OrderByDescending(i => i))
                     doc.Pages.RemoveAt(idx);
-                SaveTempAndReload();
+                SaveTempAndReloadRemapped(newToOld);
                 SetStatus(string.Format(Loc("Str_Deleted"), indices.Count, _doc?.PageCount));
             }
             catch (Exception ex)
@@ -387,8 +388,9 @@ namespace Scalpel
             try
             {
                 var blank = new PdfPage { Width = XUnit.FromPoint(595), Height = XUnit.FromPoint(842) };
+                var newToOld = AnnotationPageRemap.ForInsert(doc.PageCount, insertAfter + 1);
                 doc.Pages.Insert(insertAfter + 1, blank);
-                SaveTempAndReload();
+                SaveTempAndReloadRemapped(newToOld);
                 PageList.SelectedIndex = insertAfter + 1;
                 SetStatus($"Inserted blank page at position {insertAfter + 2}");
             }
@@ -404,9 +406,10 @@ namespace Scalpel
             var doc = _doc;
             int idx = PageList.SelectedIndex;
             var page = doc.Pages[idx];
+            var newToOld = AnnotationPageRemap.ForMove(doc.PageCount, idx, idx - 1);
             doc.Pages.RemoveAt(idx);
             doc.Pages.Insert(idx - 1, page);
-            SaveTempAndReload();
+            SaveTempAndReloadRemapped(newToOld);
             PageList.SelectedIndex = idx - 1;
         }
 
@@ -416,9 +419,10 @@ namespace Scalpel
             var doc = _doc;
             int idx = PageList.SelectedIndex;
             var page = doc.Pages[idx];
+            var newToOld = AnnotationPageRemap.ForMove(doc.PageCount, idx, idx + 1);
             doc.Pages.RemoveAt(idx);
             doc.Pages.Insert(idx + 1, page);
-            SaveTempAndReload();
+            SaveTempAndReloadRemapped(newToOld);
             PageList.SelectedIndex = idx + 1;
         }
 

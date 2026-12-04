@@ -9,6 +9,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this
 ### Added
 - `docs/KILLERPDF-UPSTREAM-1.9.8-ANALYSIS.md`: triage of upstream KillerPDF changes from 1.8.61 to 1.9.8 (engine replacement, redaction, protected files, OCR, tabs, Explorer), with Port, Verify, Idea and Skip verdicts.
 
+### Fixed
+- Deleting, moving or inserting pages no longer throws away unsaved annotations on the other pages; they now stay with the page they were drawn on (annotations on deleted pages go with them).
+
 ## 2.1.0 - 2026-07-01
 
 ### Added

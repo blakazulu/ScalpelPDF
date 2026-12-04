@@ -90,7 +90,7 @@ namespace Scalpel
             doc.Pages.RemoveAt(fromIdx);
             if (toIdx > fromIdx) toIdx--;
             doc.Pages.Insert(toIdx, page);
-            SaveTempAndReload();
+            SaveTempAndReloadRemapped(AnnotationPageRemap.ForMove(doc.PageCount, fromIdx, toIdx));
             PageList.SelectedIndex = toIdx;
         }
 

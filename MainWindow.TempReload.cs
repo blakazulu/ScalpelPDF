@@ -69,6 +69,53 @@ namespace Scalpel
         // Temp save/reload
         // ============================================================
 
+        /// <summary>
+        /// Reload after a page operation that changes page identity (delete, move, insert). The
+        /// unsaved annotations are re-keyed to their pages' new indexes first (annotations of deleted
+        /// pages go with them), then the document is saved and reopened without clearing them.
+        /// <paramref name="newToOld"/> comes from <see cref="AnnotationPageRemap"/> and must be built
+        /// before the operation changes the page count.
+        /// </summary>
+        private void SaveTempAndReloadRemapped(IReadOnlyList<int> newToOld)
+        {
+            var remapped = AnnotationPageRemap.Apply(_annotations, newToOld);
+            _annotations.Clear();
+            foreach (var kv in remapped)
+            {
+                _annotations[kv.Key] = kv.Value;
+                // Each annotation also records its own page (used when it is selected, dragged,
+                // re-edited or undone), so that has to follow the page too.
+                foreach (var annot in kv.Value) annot.PageIndex = kv.Key;
+            }
+            RemapUndoPages(_undoStack, newToOld);
+            RemapUndoPages(_redoStack, newToOld);
+            SaveTempAndReload(keepAnnotations: true);
+        }
+
+        /// <summary>
+        /// Points the annotation-level undo/redo entries at their pages' new indexes (they would
+        /// otherwise undo an annotation on whichever page now sits at the old index) and drops the
+        /// ones whose page was deleted. Document snapshots are left alone: they restore a whole
+        /// earlier document, annotations included.
+        /// </summary>
+        private static void RemapUndoPages(Stack<UndoEntry> stack, IReadOnlyList<int> newToOld)
+        {
+            if (stack.Count == 0) return;
+            var oldToNew = AnnotationPageRemap.OldToNew(newToOld);
+            var kept = new List<UndoEntry>();
+            foreach (var entry in stack.Reverse())   // bottom of the stack first
+            {
+                if (entry.Kind == UndoKind.Document || entry.PageIdx < 0) { kept.Add(entry); continue; }
+                if (!oldToNew.TryGetValue(entry.PageIdx, out int newIdx)) continue;
+                // A redo entry carries the removed annotation itself; keep its own page in step.
+                if (entry.Annotation is not null) entry.Annotation.PageIndex = newIdx;
+                if (entry.Replacement is not null) entry.Replacement.PageIndex = newIdx;
+                kept.Add(entry with { PageIdx = newIdx });
+            }
+            stack.Clear();
+            foreach (var entry in kept) stack.Push(entry);
+        }
+
         private void SaveTempAndReload(bool keepAnnotations = false)
         {
             if (_doc is null || _currentFile is null) return;

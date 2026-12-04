@@ -12,6 +12,10 @@ namespace Scalpel.Services
 
         public static IReadOnlyList<Release> Releases { get; } = new[]
         {
+            new Release("2.2.2", "December 2026", new[]
+            {
+                "Fixed: deleting, moving or inserting pages no longer throws away unsaved annotations on the other pages. They now stay with the page they were drawn on.",
+            }),
             new Release("2.2.1", "September 2026", new[]
             {
                 "Fixed: text you typed or edited could be saved into the PDF as empty boxes. Scalpel's own fonts were never actually used when saving, so text was written with whatever font Windows happened to offer, which often has no letters for Russian, Arabic or even English. Saved text now uses the fonts Scalpel ships with.",
