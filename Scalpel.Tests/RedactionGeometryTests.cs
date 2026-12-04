@@ -1,4 +1,6 @@
 using System.Windows;
+using PdfSharpCore.Drawing;
+using PdfSharpCore.Pdf;
 using Scalpel.Services;
 using Xunit;
 
@@ -64,6 +66,32 @@ namespace Scalpel.Tests
                 Near(vw, r.XPt + r.WidthPt);
                 Near(vh, r.YPt + r.HeightPt);
             }
+        }
+
+        [Theory]
+        [InlineData(0)] [InlineData(90)] [InlineData(180)] [InlineData(270)]
+        public void FromCanvas_WithMediaBoxReadFromARealRotatedPage_IsNotSwappedTwice(int rot)
+        {
+            // Mirrors ToolsRedact_Click: unrotated MediaBox size from a real PdfSharpCore page
+            // carrying /Rotate, whose Width/Height are already swapped at 90 and 270. If the box
+            // were taken from Width/Height, or swapped again, the result would be wrong.
+            using var doc = new PdfDocument();
+            var page = doc.AddPage();
+            page.Width = XUnit.FromPoint(600);
+            page.Height = XUnit.FromPoint(800);
+            PageRotation.Set(page, rot);
+
+            var mb = page.MediaBox;
+            double mediaW = System.Math.Abs(mb.Width), mediaH = System.Math.Abs(mb.Height);
+            Near(600, mediaW); Near(800, mediaH);
+
+            bool sideways = rot is 90 or 270;
+            double cw = sideways ? 400 : 300, ch = sideways ? 300 : 400; // half the view size
+            var r = RedactionGeometry.FromCanvas(0, new Rect(cw / 2, ch / 2, cw / 4, ch / 4), cw, ch, mediaW, mediaH, rot);
+
+            double vw = sideways ? 800 : 600, vh = sideways ? 600 : 800;
+            Near(vw / 2, r.XPt); Near(vh / 2, r.YPt);
+            Near(vw / 4, r.WidthPt); Near(vh / 4, r.HeightPt);
         }
 
         [Fact]
