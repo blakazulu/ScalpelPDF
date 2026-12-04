@@ -18,6 +18,7 @@ namespace Scalpel.Services
                 "Fixed: PDFs whose author restricts printing, editing or copying now follow those limits, and saving or exporting a copy of one needs the owner password. The owner password unlocks them.",
                 "Fixed: Extract Pages now keeps the marks you added but have not saved yet.",
                 "Fixed: Hebrew text mixed with numbers or English words keeps its order when saved.",
+                "Fixed: pressing Enter on a save prompt now saves instead of discarding your changes. Dialog buttons (OK, Cancel, Yes, No) are now translated into your language.",
             }),
             new Release("2.2.1", "September 2026", new[]
             {

@@ -14,6 +14,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this
 - PDFs whose author restricts printing, editing or copying now follow those limits, and saving or exporting a copy of one (Save, Save As, flatten, extract pages, protect, sign, remove password) needs the owner password; merging in a restricted file needs that file's owner password. The owner password unlocks them.
 - Extract Pages now keeps the marks you added but have not saved yet.
 - Hebrew text mixed with numbers or English words keeps its order when saved.
+- Pressing Enter on a save prompt now saves instead of discarding your changes. Enter on a Yes/No question picks Yes, except where Yes is destructive (delete pages, remove password, opt in to update checks), where it still picks No.
+- Dialog buttons (OK, Cancel, Yes, No) are now translated in all nine languages instead of always English.
 
 ### Security
 - The single-instance channel only accepts the current Windows user.

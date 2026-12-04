@@ -137,6 +137,10 @@
     <sys:String x:Key="Str_Dlg_FailedOpen" xml:space="preserve">PDF খুলতে ব্যর্থ হয়েছে:
 {0}</sys:String>
     <sys:String x:Key="Str_Dlg_AppTitle">Scalpel</sys:String>
+    <sys:String x:Key="Str_Btn_OK">ঠিক আছে</sys:String>
+    <sys:String x:Key="Str_Btn_Cancel">বাতিল</sys:String>
+    <sys:String x:Key="Str_Btn_Yes">হ্যাঁ</sys:String>
+    <sys:String x:Key="Str_Btn_No">না</sys:String>
 
 
     <!-- ── Theme names ────────────────────────────────────────────────── -->

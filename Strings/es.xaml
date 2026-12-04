@@ -137,6 +137,10 @@ Puede desinstalarla en cualquier momento desde Agregar o quitar programas.</sys:
     <sys:String x:Key="Str_Dlg_FailedOpen" xml:space="preserve">Error al abrir PDF:
 {0}</sys:String>
     <sys:String x:Key="Str_Dlg_AppTitle">Scalpel</sys:String>
+    <sys:String x:Key="Str_Btn_OK">Aceptar</sys:String>
+    <sys:String x:Key="Str_Btn_Cancel">Cancelar</sys:String>
+    <sys:String x:Key="Str_Btn_Yes">Sí</sys:String>
+    <sys:String x:Key="Str_Btn_No">No</sys:String>
 
 
     <!-- ── Theme names ────────────────────────────────────────────────── -->

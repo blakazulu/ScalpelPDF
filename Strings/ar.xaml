@@ -137,6 +137,10 @@
     <sys:String x:Key="Str_Dlg_FailedOpen" xml:space="preserve">تعذّر فتح ملف PDF:
 {0}</sys:String>
     <sys:String x:Key="Str_Dlg_AppTitle">Scalpel</sys:String>
+    <sys:String x:Key="Str_Btn_OK">موافق</sys:String>
+    <sys:String x:Key="Str_Btn_Cancel">إلغاء</sys:String>
+    <sys:String x:Key="Str_Btn_Yes">نعم</sys:String>
+    <sys:String x:Key="Str_Btn_No">لا</sys:String>
 
 
     <!-- ── Theme names ────────────────────────────────────────────────── -->

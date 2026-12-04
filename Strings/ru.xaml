@@ -137,6 +137,10 @@
     <sys:String x:Key="Str_Dlg_FailedOpen" xml:space="preserve">Не удалось открыть PDF:
 {0}</sys:String>
     <sys:String x:Key="Str_Dlg_AppTitle">Scalpel</sys:String>
+    <sys:String x:Key="Str_Btn_OK">ОК</sys:String>
+    <sys:String x:Key="Str_Btn_Cancel">Отмена</sys:String>
+    <sys:String x:Key="Str_Btn_Yes">Да</sys:String>
+    <sys:String x:Key="Str_Btn_No">Нет</sys:String>
 
 
     <!-- ── Theme names ────────────────────────────────────────────────── -->

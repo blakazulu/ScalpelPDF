@@ -25,7 +25,7 @@ namespace Scalpel
                 var res = ScalpelDialog.Show(this,
                     Loc("Str_Update_OptIn_Body"),
                     Loc("Str_Update_OptIn_Title"),
-                    MessageBoxButton.YesNo);
+                    MessageBoxButton.YesNo, destructiveYes: true); // Yes turns on network checks: Enter stays opted out
                 App.SetSetting(KeyUpdateEnabled, res == MessageBoxResult.Yes ? "1" : "0");
             }
             catch { /* never block startup on the opt-in */ }

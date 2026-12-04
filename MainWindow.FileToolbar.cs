@@ -390,7 +390,7 @@ namespace Scalpel
             if (selected.Count == 0) { ScalpelDialog.Show(this, "Select pages to delete."); return; }
             if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)) return;
             var result = ScalpelDialog.Show(this, $"Delete {selected.Count} {(selected.Count == 1 ? "page" : "pages")}?", "Scalpel",
-                MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                MessageBoxButton.YesNo, MessageBoxImage.Warning, destructiveYes: true);
             if (result != MessageBoxResult.Yes) return;
             try
             {
@@ -590,7 +590,8 @@ namespace Scalpel
             // Removing the protection must never lift the author's restrictions without the owner password.
             if (!EnsureUnrestrictedForWriteOut()) return;
             if (ScalpelDialog.Show(this, Loc("Str_Dlg_RemovePasswordMsg"), Loc("Str_Lbl_RemovePassword"),
-                                   MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                                   MessageBoxButton.YesNo, MessageBoxImage.Warning,
+                                   destructiveYes: true) != MessageBoxResult.Yes)
                 return;
 
             CommitActiveTextBox();

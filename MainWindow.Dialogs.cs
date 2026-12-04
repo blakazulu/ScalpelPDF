@@ -35,18 +35,15 @@ namespace Scalpel
             string message,
             string title = "Scalpel",
             MessageBoxButton buttons = MessageBoxButton.OK,
-            MessageBoxImage image = MessageBoxImage.None)
+            MessageBoxImage image = MessageBoxImage.None,
+            bool destructiveYes = false)
 #pragma warning restore IDE0060
         {
-            // What closing the window without a button means (Alt+F4, the taskbar, accessibility
-            // tools): the cancelling answer, as with MessageBox. Defaulting to OK made a closed
-            // "Remove metadata?" confirm go ahead and strip the document.
-            var result = buttons switch
-            {
-                MessageBoxButton.OKCancel or MessageBoxButton.YesNoCancel => MessageBoxResult.Cancel,
-                MessageBoxButton.YesNo => MessageBoxResult.No,
-                _ => MessageBoxResult.OK,
-            };
+            // Enter presses `enter`, Esc (and closing the window without a button: Alt+F4, the
+            // taskbar, accessibility tools) gives `esc`, as with MessageBox. Defaulting a closed
+            // "Remove metadata?" confirm to OK made it go ahead and strip the document.
+            var (enter, esc) = DialogDefaults.For(buttons, destructiveYes);
+            var result = esc;
 
             // Every user-visible error/warning dialog goes through here, so log it centrally:
             // a bug report of "I got an error saying X" must be findable in the session log
@@ -125,30 +122,31 @@ namespace Scalpel
             };
             root.Children.Add(msgBorder);
 
-            // Buttons — use Studio styles. Primary/confirm = StudioPrimaryButton,
-            // secondary/cancel = StudioToolButton. ScalpelDialog cannot distinguish
-            // destructive from non-destructive callers, so destructive confirm
-            // buttons remain StudioPrimaryButton (noted in Task 10 report).
+            // Buttons - Studio styles. The button Enter presses is the primary one, so the
+            // highlight always shows what a stray Enter will do. Labels are localized.
             var btnPanel = new StackPanel
             {
                 Orientation         = Orientation.Horizontal,
                 HorizontalAlignment = HorizontalAlignment.Right
             };
 
-            Button MakeBtn(string label, MessageBoxResult res, bool primary = false,
-                           bool isDefault = false, bool isCancel = false)
+            static string Label(string key, string fallback)
+                => Application.Current.TryFindResource(key) as string ?? fallback;
+
+            Button MakeBtn(string label, MessageBoxResult res)
             {
-                var styleKey = primary ? "StudioPrimaryButton" : "StudioToolButton";
+                var isDefault = res == enter;
+                var styleKey = isDefault ? "StudioPrimaryButton" : "StudioToolButton";
                 var btn = new Button
                 {
                     Content   = label,
                     Style     = (Style)Application.Current.FindResource(styleKey),
                     Width     = 80,
                     Margin    = new Thickness(8, 0, 0, 0),
-                    // Enter activates the safe choice, Esc the cancelling one. Without these the
+                    // Enter activates the default choice, Esc the cancelling one. Without these the
                     // dialog swallowed both keys and could only be answered with the mouse.
                     IsDefault = isDefault,
-                    IsCancel  = isCancel
+                    IsCancel  = res == esc
                 };
                 btn.Click += (_, _2) => { result = res; win.Close(); };
                 return btn;
@@ -157,24 +155,20 @@ namespace Scalpel
             switch (buttons)
             {
                 case MessageBoxButton.OK:
-                    btnPanel.Children.Add(MakeBtn("OK", MessageBoxResult.OK, primary: true,
-                                                  isDefault: true, isCancel: true));
+                    btnPanel.Children.Add(MakeBtn(Label("Str_Btn_OK", "OK"), MessageBoxResult.OK));
                     break;
                 case MessageBoxButton.OKCancel:
-                    btnPanel.Children.Add(MakeBtn("Cancel", MessageBoxResult.Cancel, isCancel: true));
-                    btnPanel.Children.Add(MakeBtn("OK",     MessageBoxResult.OK,     primary: true,
-                                                  isDefault: true));
+                    btnPanel.Children.Add(MakeBtn(Label("Str_Btn_Cancel", "Cancel"), MessageBoxResult.Cancel));
+                    btnPanel.Children.Add(MakeBtn(Label("Str_Btn_OK", "OK"), MessageBoxResult.OK));
                     break;
                 case MessageBoxButton.YesNo:
-                    // Enter picks No: these prompts guard destructive answers (discard changes,
-                    // overwrite), so a stray Enter must never be the one that says yes.
-                    btnPanel.Children.Add(MakeBtn("No",  MessageBoxResult.No, isDefault: true, isCancel: true));
-                    btnPanel.Children.Add(MakeBtn("Yes", MessageBoxResult.Yes, primary: true));
+                    btnPanel.Children.Add(MakeBtn(Label("Str_Btn_No", "No"), MessageBoxResult.No));
+                    btnPanel.Children.Add(MakeBtn(Label("Str_Btn_Yes", "Yes"), MessageBoxResult.Yes));
                     break;
                 case MessageBoxButton.YesNoCancel:
-                    btnPanel.Children.Add(MakeBtn("Cancel", MessageBoxResult.Cancel, isCancel: true));
-                    btnPanel.Children.Add(MakeBtn("No",     MessageBoxResult.No, isDefault: true));
-                    btnPanel.Children.Add(MakeBtn("Yes",    MessageBoxResult.Yes,    primary: true));
+                    btnPanel.Children.Add(MakeBtn(Label("Str_Btn_Cancel", "Cancel"), MessageBoxResult.Cancel));
+                    btnPanel.Children.Add(MakeBtn(Label("Str_Btn_No", "No"), MessageBoxResult.No));
+                    btnPanel.Children.Add(MakeBtn(Label("Str_Btn_Yes", "Yes"), MessageBoxResult.Yes));
                     break;
             }
 

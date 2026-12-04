@@ -137,6 +137,10 @@
     <sys:String x:Key="Str_Dlg_FailedOpen" xml:space="preserve">פתיחת ה-PDF נכשלה:
 {0}</sys:String>
     <sys:String x:Key="Str_Dlg_AppTitle">Scalpel</sys:String>
+    <sys:String x:Key="Str_Btn_OK">אישור</sys:String>
+    <sys:String x:Key="Str_Btn_Cancel">ביטול</sys:String>
+    <sys:String x:Key="Str_Btn_Yes">כן</sys:String>
+    <sys:String x:Key="Str_Btn_No">לא</sys:String>
 
 
     <!-- ── Theme names ────────────────────────────────────────────────── -->
