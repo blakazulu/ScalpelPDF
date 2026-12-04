@@ -144,6 +144,7 @@ with itself and the overlay looked correct.
 ## Further docs
 
 - `docs/OVERVIEW.md` — full architecture/what-it-does reference.
+- `docs/KILLERPDF-1.9.8-FEATURE-GAP.md` - every user-facing feature upstream KillerPDF 1.9.8 has that Scalpel lacks (missing / partial), by area, with effort and a ranked top 10.
 - `docs/KILLERPDF-UPSTREAM-1.9.8-ANALYSIS.md` - triage of upstream KillerPDF 1.8.61 to 1.9.8 mapped to Scalpel, with the outcome of each item (section 5) and the open follow-ups.
 - `docs/KILLERPDF-UPSTREAM-1.8.1-ANALYSIS.md` - inventory of every fix/feature upstream KillerPDF shipped between v1.6.0 (fork point) and v1.8.1, with issue numbers and a transferable / not-transferable split for the port program.
 - `docs/UI-REFERENCE.md` — every button/control, mapped to its handler.
