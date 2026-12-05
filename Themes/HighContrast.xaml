@@ -30,16 +30,35 @@
     <SolidColorBrush x:Key="BgScrollThumb" Color="#99FFB000" po:Freeze="True"/>
     <SolidColorBrush x:Key="BgOverlay"     Color="#DD000000" po:Freeze="True"/>
 
-    <!-- Ribbon / Clinical redesign tokens -->
+    <!-- Frame chrome tokens (status bar, window caption buttons) -->
     <SolidColorBrush x:Key="ChromeBg"        Color="#000000" po:Freeze="True"/>
     <SolidColorBrush x:Key="ChromeText"      Color="#FFFFFF" po:Freeze="True"/>
     <SolidColorBrush x:Key="ChromeTextDim"   Color="#E0E0E0" po:Freeze="True"/>
     <SolidColorBrush x:Key="ChromeHover"     Color="#1F1F1F" po:Freeze="True"/>
-    <SolidColorBrush x:Key="RibbonBg"        Color="#000000" po:Freeze="True"/>
-    <SolidColorBrush x:Key="RibbonBand"      Color="#0A0A0A" po:Freeze="True"/>
-    <SolidColorBrush x:Key="RibbonGroupLabel" Color="#BFBFBF" po:Freeze="True"/>
-    <SolidColorBrush x:Key="RibbonBtnHover"  Color="#1F1F1F" po:Freeze="True"/>
-    <SolidColorBrush x:Key="ZoomTrack"       Color="#FFFFFF" po:Freeze="True"/>
+
+    <!-- Task Home tokens, mapped onto the fixed High Contrast palette above (no new colours):
+         surfaces = BgCanvas/BgPanel/BgHover, lines = BorderDim, ink = TextPrimary/Secondary/Dim,
+         active rail item = AccentDim. -->
+    <SolidColorBrush x:Key="RailBg"           Color="#000000" po:Freeze="True"/>
+    <SolidColorBrush x:Key="RailItemHover"    Color="#1F1F1F" po:Freeze="True"/>
+    <SolidColorBrush x:Key="RailItemActiveBg" Color="#2A1D00" po:Freeze="True"/>
+    <SolidColorBrush x:Key="CardBg"           Color="#0A0A0A" po:Freeze="True"/>
+    <SolidColorBrush x:Key="CanvasBg"         Color="#000000" po:Freeze="True"/>
+    <SolidColorBrush x:Key="LineSoft"         Color="#FFFFFF" po:Freeze="True"/>
+    <SolidColorBrush x:Key="WizardBg"         Color="#000000" po:Freeze="True"/>
+    <SolidColorBrush x:Key="StepBg"           Color="#0A0A0A" po:Freeze="True"/>
+    <SolidColorBrush x:Key="StepActiveBg"     Color="#1F1F1F" po:Freeze="True"/>
+    <SolidColorBrush x:Key="StepActiveBorder" Color="#FFFFFF" po:Freeze="True"/>
+    <SolidColorBrush x:Key="StepNumberBg"     Color="#1F1F1F" po:Freeze="True"/>
+    <SolidColorBrush x:Key="DocBarBg"         Color="#0A0A0A" po:Freeze="True"/>
+    <SolidColorBrush x:Key="TextInk"          Color="#FFFFFF" po:Freeze="True"/>
+    <SolidColorBrush x:Key="TextInk2"         Color="#E0E0E0" po:Freeze="True"/>
+    <SolidColorBrush x:Key="TextInk3"         Color="#BFBFBF" po:Freeze="True"/>
+    <SolidColorBrush x:Key="TextOnAccent"     Color="#000000" po:Freeze="True"/>
+    <SolidColorBrush x:Key="LineStrong"       Color="#FFFFFF" po:Freeze="True"/>
+    <SolidColorBrush x:Key="RailIconTileBg"   Color="#1F1F1F" po:Freeze="True"/>
+    <!-- Colour of every Task Home drop shadow (rail item, document bar, quick cards); opacity is set per style. Transparent: High Contrast uses borders, not shadows. -->
+    <Color x:Key="ShadowColor">#00000000</Color>
 
     <sys:Double x:Key="GrainOpacity">0</sys:Double>
 

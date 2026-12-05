@@ -91,7 +91,7 @@ namespace Scalpel
                     ptb.KeyDown += TextBox_KeyDown;
                     ptb.Loaded += (s, ev) => { ptb.Focus(); Keyboard.Focus(ptb); ptb.SelectAll(); ptb.LostFocus += TextBox_LostFocus; };
                     ShowTextSettings();
-                    SetStatus("Editing text — change size/color above, Enter to save");
+                    SetStatus(Loc("Str_Status_EditingText"));
                     return;
                 }
             }

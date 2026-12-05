@@ -51,127 +51,20 @@ namespace Scalpel
                 Margin = new Thickness(4, 2, 4, 6)
             });
 
-            // Saved signatures
-            if (_signatureStore.Signatures.Count > 0)
+            // Saved signatures (the same list the Fill and sign wizard shows)
+            var listPanel = new StackPanel();
+            stack.Children.Add(new ScrollViewer
             {
-                var scroll = new ScrollViewer
-                {
-                    MaxHeight = 260,
-                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
-                };
-                var listPanel = new StackPanel();
-
-                foreach (var sig in _signatureStore.Signatures)
-                {
-                    var sigCopy = sig; // capture for lambda
-                    var item = new Border
-                    {
-                        Background = Brushes.White,
-                        BorderBrush = _swatchDimBorder,
-                        BorderThickness = new Thickness(1),
-                        CornerRadius = new CornerRadius(3),
-                        Margin = new Thickness(4, 2, 4, 2),
-                        Padding = new Thickness(4),
-                        Cursor = Cursors.Hand,
-                        Height = 60,
-                        Width = 220
-                    };
-
-                    // Render mini signature preview
-                    if (sigCopy.ImageData is not null)
-                    {
-                        try
-                        {
-                            var imgBytes = Convert.FromBase64String(sigCopy.ImageData);
-                            var bmpImg = new System.Windows.Media.Imaging.BitmapImage();
-                            bmpImg.BeginInit();
-                            bmpImg.StreamSource = new System.IO.MemoryStream(imgBytes);
-                            bmpImg.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-                            bmpImg.EndInit();
-                            item.Child = new System.Windows.Controls.Image
-                            {
-                                Source = bmpImg,
-                                Width = 210, Height = 50,
-                                Stretch = System.Windows.Media.Stretch.Uniform,
-                                IsHitTestVisible = false
-                            };
-                        }
-                        catch { item.Child = new TextBlock { Text = "(image)", IsHitTestVisible = false }; }
-                    }
-                    else
-                    {
-                        var canvas = new Canvas
-                        {
-                            Width = 210, Height = 50,
-                            Background = Brushes.Transparent,
-                            IsHitTestVisible = false
-                        };
-                        RenderSignaturePreview(canvas, sigCopy, 210, 50);
-                        item.Child = canvas;
-                    }
-
-                    item.MouseLeftButtonDown += (s, e) =>
-                    {
-                        // Re-assert the Signature tool so placement works even if the tool was
-                        // reset to Select while the dropdown was reshown (e.g. after Create/Import).
-                        if (_currentTool != EditTool.Signature) SetTool(EditTool.Signature);
-                        if (_currentTool != EditTool.Signature) { HideSignaturePopup(); return; }   // refused (owner permissions)
-                        _pendingSignature = sigCopy;
-                        HideSignaturePopup();
-                        _annotationCanvas.Cursor = Cursors.Cross;
-                        SetStatus("Click on the page to place your signature");
-                    };
-                    item.MouseEnter += (s, e) =>
-                        ((Border)s!).BorderBrush = (SolidColorBrush)FindResource("Accent");
-                    item.MouseLeave += (s, e) =>
-                        ((Border)s!).BorderBrush = _swatchDimBorder;
-
-                    // Wrap in grid with delete button
-                    var itemGrid = new Grid();
-                    itemGrid.Children.Add(item);
-
-                    var delBtn = new Button
-                    {
-                        Content = (string)FindResource("Ico_WinClose"),
-                        FontFamily = (FontFamily)FindResource("FontIcon"),
-                        FontSize = 10,
-                        Width = 18, Height = 18,
-                        HorizontalAlignment = HorizontalAlignment.Right,
-                        VerticalAlignment = VerticalAlignment.Top,
-                        Margin = new Thickness(0, 0, 2, 0),
-                        Background = Brushes.Transparent,
-                        Foreground = (SolidColorBrush)FindResource("DangerRed"),
-                        BorderThickness = new Thickness(0),
-                        Cursor = Cursors.Hand,
-                        Padding = new Thickness(0),
-                        Style = (Style)FindResource("ToolbarButton")
-                    };
-                    delBtn.Click += (s, e) =>
-                    {
-                        _signatureStore.Remove(sigCopy);
-                        PersistSignatures();
-                        ShowSignaturePopup(); // refresh
-                    };
-                    itemGrid.Children.Add(delBtn);
-                    listPanel.Children.Add(itemGrid);
-                }
-                scroll.Content = listPanel;
-                stack.Children.Add(scroll);
-            }
-            else
+                MaxHeight = 260,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Content = listPanel,
+            });
+            UiPopulateSignatureList(listPanel, sig =>
             {
-                stack.Children.Add(new TextBlock
-                {
-                    Text = "No saved signatures",
-                    Foreground = (SolidColorBrush)FindResource("TextSecondary"),
-                    FontFamily = (FontFamily)FindResource("FontUI"),
-                    FontSize = 11,
-                    FontStyle = FontStyles.Italic,
-                    Margin = new Thickness(4, 4, 4, 8),
-                    HorizontalAlignment = HorizontalAlignment.Center
-                });
-            }
+                if (!ArmSignaturePlacement(sig)) { HideSignaturePopup(); return; }   // refused (owner permissions)
+                HideSignaturePopup();
+            });
 
             // Separator
             stack.Children.Add(new Rectangle
@@ -246,7 +139,7 @@ namespace Scalpel
             _signaturePopup = new System.Windows.Controls.Primitives.Popup
             {
                 Child = card,
-                PlacementTarget = _toolSignatureBtn,
+                PlacementTarget = SignaturePopupAnchor(),
                 Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
                 StaysOpen = false,
                 AllowsTransparency = true,
@@ -263,6 +156,143 @@ namespace Scalpel
                     SetTool(EditTool.Select);
             };
             _signaturePopup.IsOpen = true;
+        }
+
+        /// <summary>
+        /// Fills <paramref name="host"/> with the saved signatures: a white preview card per
+        /// signature (click = <paramref name="onPick"/>) with a delete button, or a "no saved
+        /// signatures" note. Shared by the signature popup and the Fill and sign wizard's signature
+        /// step; deleting one rebuilds the list in place.
+        /// </summary>
+        private void UiPopulateSignatureList(Panel host, Action<SavedSignature> onPick)
+        {
+            host.Children.Clear();
+            if (_signatureStore.Signatures.Count == 0)
+            {
+                var none = new TextBlock
+                {
+                    FontFamily = (FontFamily)FindResource("FontUI"),
+                    FontSize = 11.5,
+                    FontStyle = FontStyles.Italic,
+                    Margin = new Thickness(4, 4, 4, 8),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    TextWrapping = TextWrapping.Wrap,
+                };
+                none.SetResourceReference(TextBlock.TextProperty, "Str_Sign_NoSaved");
+                none.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
+                host.Children.Add(none);
+                return;
+            }
+
+            int index = 0;
+            foreach (var sig in _signatureStore.Signatures.ToList())
+            {
+                var sigCopy = sig; // capture for lambda
+                var item = new Border
+                {
+                    Background = Brushes.White,
+                    BorderBrush = _swatchDimBorder,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(3),
+                    Margin = new Thickness(4, 2, 4, 2),
+                    Padding = new Thickness(4),
+                    Cursor = Cursors.Hand,
+                    Height = 60,
+                    Width = 220
+                };
+                System.Windows.Automation.AutomationProperties.SetAutomationId(item, "SavedSignature_" + index);
+                System.Windows.Automation.AutomationProperties.SetName(item, sigCopy.Name ?? "");
+
+                // Render mini signature preview
+                if (sigCopy.ImageData is not null)
+                {
+                    try
+                    {
+                        var imgBytes = Convert.FromBase64String(sigCopy.ImageData);
+                        var bmpImg = new System.Windows.Media.Imaging.BitmapImage();
+                        bmpImg.BeginInit();
+                        bmpImg.StreamSource = new System.IO.MemoryStream(imgBytes);
+                        bmpImg.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                        bmpImg.EndInit();
+                        item.Child = new System.Windows.Controls.Image
+                        {
+                            Source = bmpImg,
+                            Width = 210, Height = 50,
+                            Stretch = System.Windows.Media.Stretch.Uniform,
+                            IsHitTestVisible = false
+                        };
+                    }
+                    catch { item.Child = new TextBlock { Text = "(image)", IsHitTestVisible = false }; }
+                }
+                else
+                {
+                    var canvas = new Canvas
+                    {
+                        Width = 210, Height = 50,
+                        Background = Brushes.Transparent,
+                        IsHitTestVisible = false
+                    };
+                    RenderSignaturePreview(canvas, sigCopy, 210, 50);
+                    item.Child = canvas;
+                }
+
+                item.MouseLeftButtonDown += (s, e) =>
+                {
+                    e.Handled = true;
+                    onPick(sigCopy);
+                };
+                item.MouseEnter += (s, e) =>
+                    ((Border)s!).BorderBrush = (SolidColorBrush)FindResource("Accent");
+                item.MouseLeave += (s, e) =>
+                    ((Border)s!).BorderBrush = _swatchDimBorder;
+
+                // Wrap in grid with delete button
+                var itemGrid = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
+                itemGrid.Children.Add(item);
+
+                var delBtn = new Button
+                {
+                    Content = (string)FindResource("Ico_WinClose"),
+                    FontFamily = (FontFamily)FindResource("FontIcon"),
+                    FontSize = 10,
+                    Width = 18, Height = 18,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    VerticalAlignment = VerticalAlignment.Top,
+                    Margin = new Thickness(0, 0, 2, 0),
+                    Background = Brushes.Transparent,
+                    Foreground = (SolidColorBrush)FindResource("DangerRed"),
+                    BorderThickness = new Thickness(0),
+                    Cursor = Cursors.Hand,
+                    Padding = new Thickness(0),
+                    Style = (Style)FindResource("ToolbarButton")
+                };
+                System.Windows.Automation.AutomationProperties.SetAutomationId(delBtn, "SavedSignatureDelete_" + index);
+                delBtn.Click += (s, e) =>
+                {
+                    _signatureStore.Remove(sigCopy);
+                    PersistSignatures();
+                    UiPopulateSignatureList(host, onPick); // refresh
+                };
+                itemGrid.Children.Add(delBtn);
+                host.Children.Add(itemGrid);
+                index++;
+            }
+        }
+
+        /// <summary>
+        /// Arms placement of <paramref name="sig"/>: the Signature tool (re-asserted, since it may have
+        /// been reset to Select while the list was reshown, e.g. after Create/Import) and the pending
+        /// signature, so the next click on a page places it. False when the document's owner
+        /// permissions refuse the tool.
+        /// </summary>
+        private bool ArmSignaturePlacement(SavedSignature sig)
+        {
+            if (_currentTool != EditTool.Signature) SetTool(EditTool.Signature);
+            if (_currentTool != EditTool.Signature) return false;
+            _pendingSignature = sig;
+            _annotationCanvas.Cursor = Cursors.Cross;
+            SetStatus("Click on the page to place your signature");
+            return true;
         }
 
         private void HideSignaturePopup()
@@ -520,7 +550,9 @@ namespace Scalpel
             win.ShowDialog();
         }
 
-        private void ImportImageSignature()
+        /// <summary>Imports an image as a saved signature and arms it. <paramref name="reshowPopup"/>
+        /// reopens the signature popup to show the new entry (the wizard rebuilds its own list instead).</summary>
+        private void ImportImageSignature(bool reshowPopup = true)
         {
             var dlg = new OpenFileDialog
             {
@@ -558,7 +590,7 @@ namespace Scalpel
                 _pendingSignature = saved;
                 _annotationCanvas.Cursor = Cursors.Cross;
                 SetStatus("Image loaded - click on the page to place it");
-                ShowSignaturePopup(); // refresh to show the new entry
+                if (reshowPopup) ShowSignaturePopup(); // refresh to show the new entry
             }
             catch (Exception ex)
             {
@@ -604,6 +636,9 @@ namespace Scalpel
             SelectAnnotation(annot, new Rect(pos.X, pos.Y, sigW, sigH));
             SetStatus("Signature placed — drag to reposition, use the corner handle to resize");
             Scalpel.Services.Logger.Info("Sign", "sign.success", "Signature placed", new { page = pageIdx + 1 });
+            // The Fill and sign wizard counts placements made while its signature step is current
+            // (from its own list or the old popup alike).
+            OnFillSignSignaturePlaced();
         }
 
         private void PlaceImageFromDialog(Point pos, int pageIdx)

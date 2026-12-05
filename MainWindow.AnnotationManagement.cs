@@ -63,6 +63,9 @@ namespace Scalpel
                 if (at >= 0) list.Insert(at, to);
                 else list.Add(to);
             }
+            // A signature deleted (or its delete undone / redone) moves the Fill and sign count.
+            int sigDelta = (to is SignatureAnnotation ? 1 : 0) - (at >= 0 && from is SignatureAnnotation ? 1 : 0);
+            if (sigDelta != 0) OnFillSignSignatureDelta(sigDelta);
         }
 
         /// <summary>
@@ -323,6 +326,7 @@ namespace Scalpel
                 ClearSelection();
                 RenderAllAnnotations(pageIdx);
                 MarkDirty(entry.WasDirty);
+                if (removed is SignatureAnnotation) OnFillSignSignatureDelta(-1);   // an undone placement
                 SetStatus(Loc("Str_St_Undid"));
             }
             else // Document snapshot
@@ -428,6 +432,7 @@ namespace Scalpel
                 ClearSelection();
                 RenderAllAnnotations(pageIdx);
                 MarkDirty();
+                if (entry.Annotation is SignatureAnnotation) OnFillSignSignatureDelta(1);   // a redone placement
                 SetStatus(Loc("Str_St_Redid"));
                 return;
             }

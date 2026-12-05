@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:Scalpel"
         mc:Ignorable="d"
-        Title="Scalpel" Height="700" Width="1000"
+        Title="Scalpel" Height="800" Width="1280"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         AllowsTransparency="True"
@@ -434,292 +434,122 @@
     </Window.Resources>
 
     <Grid x:Name="RootGrid">
+        <!-- Task Home frame (docs/superpowers/specs/2026-12-04-task-home-redesign-design.md section 5,
+             mockups/redesign-r1/3-task-home.html): task rail on the left (column 0, all rows), and on the
+             right the top strip (document tabs + window controls), the content (page sidebar, canvas
+             with the floating document bar, task panel) and the status bar. RTL mirrors it through the
+             window's FlowDirection. -->
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="RailCol" Width="236"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
-            <RowDefinition Height="40"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="48"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="30"/>
         </Grid.RowDefinitions>
 
-        <!-- Title bar + Quick Access Toolbar -->
-        <Border x:Name="TitleBarBorder" Grid.Row="0" Background="{DynamicResource ChromeBg}" BorderBrush="{DynamicResource BorderDim}" BorderThickness="0,0,0,1"
+        <!-- Task rail: brand + collapse, the tasks (built from TaskCatalog in MainWindow.TaskRail.cs), footer. -->
+        <Border x:Name="TaskRail" Grid.Column="0" Grid.Row="0" Grid.RowSpan="3"
+                Background="{DynamicResource RailBg}" BorderBrush="{DynamicResource LineSoft}" BorderThickness="0,0,1,0"
+                Padding="12,14,12,12">
+            <DockPanel LastChildFill="True">
+                <DockPanel x:Name="RailBrandRow" DockPanel.Dock="Top" LastChildFill="True" Margin="4,0,0,14"
+                           Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                    <Button x:Name="RailCollapseBtn" DockPanel.Dock="Right" Style="{StaticResource RailFooterButton}"
+                            Content="{StaticResource Ico_ChevronLeft}" Margin="0"
+                            ToolTip="{DynamicResource Str_Rail_Collapse}" Click="RailCollapseBtn_Click"/>
+                    <Border x:Name="RailLogoTile" DockPanel.Dock="Left" Width="28" Height="28" CornerRadius="9"
+                            Background="{DynamicResource Accent}" Margin="0,0,10,0" VerticalAlignment="Center">
+                        <TextBlock Text="{StaticResource Ico_Crop}" FontFamily="{DynamicResource FontIcon}" FontSize="16"
+                                   Foreground="{DynamicResource TextOnAccent}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <TextBlock x:Name="RailBrandText" Text="Scalpel" FontFamily="{DynamicResource FontUI}" FontSize="15"
+                               FontWeight="SemiBold" Foreground="{DynamicResource TextInk}" VerticalAlignment="Center"/>
+                </DockPanel>
+                <!-- Rail footer: frame commands that are not task commands. -->
+                <Border x:Name="RailFooter" DockPanel.Dock="Bottom" BorderBrush="{DynamicResource LineSoft}"
+                        BorderThickness="0,1,0,0" Padding="0,12,0,0">
+                    <WrapPanel x:Name="RailFooterPanel" Orientation="Horizontal" HorizontalAlignment="Left">
+                        <Button x:Name="SettingsBtn" Style="{StaticResource RailFooterButton}" Content="{StaticResource Ico_Settings}"
+                                ToolTip="{DynamicResource Str_Rail_Settings}" Click="SettingsBtn_Click"/>
+                        <Button x:Name="RailThemeBtn" Style="{StaticResource RailFooterButton}" Content="{StaticResource Ico_Theme}"
+                                ToolTip="{DynamicResource Str_Rail_Theme}" Click="RailThemeToggle_Click"/>
+                        <Button x:Name="ModeWhatsNewTab" Style="{StaticResource RailFooterButton}" Content="{StaticResource Ico_WhatsNew}"
+                                ToolTip="{DynamicResource Str_Rail_WhatsNew}" Click="WhatsNewTab_Click"/>
+                        <Button x:Name="ModeAboutTab" Style="{StaticResource RailFooterButton}" Content="{StaticResource Ico_Info}"
+                                ToolTip="{DynamicResource Str_Rail_About}" Click="AboutTab_Click"/>
+                        <Button x:Name="RailShortcutsBtn" Style="{StaticResource RailFooterButton}" Content="{StaticResource Ico_Shortcuts}"
+                                ToolTip="{DynamicResource Str_Rail_Shortcuts}" Click="ShortcutHelp_Click"/>
+                    </WrapPanel>
+                </Border>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                    <StackPanel x:Name="RailTaskList"/>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- Top strip: the document tab strip + panel toggle + window controls. The strip is the drag area. -->
+        <Border x:Name="TopStripBorder" Grid.Column="1" Grid.Row="0" Background="{DynamicResource BgDark}"
+                BorderBrush="{DynamicResource LineSoft}" BorderThickness="0,0,0,1"
                 MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
             <Grid>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
-                    <TextBlock Text="Scalpel" FontFamily="{DynamicResource FontUI}" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource ChromeText}" VerticalAlignment="Center"/>
-                    <TextBlock Text="PDF" FontFamily="{DynamicResource FontUI}" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource AccentLogo}" VerticalAlignment="Center"/>
-                    <!-- QAT divider -->
-                    <Border Width="1" Height="18" Background="{DynamicResource BorderDim}" Margin="12,0,8,0"/>
-                    <!-- Quick Access Toolbar: persistent file actions (right-click Open/Save for more) -->
-                    <Button x:Name="OpenMenuBtn" Style="{StaticResource QatButton}" Click="Open_Click" Content="{StaticResource Ico_Open}" ToolTip="{DynamicResource Str_TT_Open}">
-                        <Button.ContextMenu>
-                            <ContextMenu x:Name="OpenContextMenu" Opened="OpenContextMenu_Opened">
-                                <MenuItem Header="{DynamicResource Str_Lbl_Open}" Click="Open_Click"/>
-                                <MenuItem Header="{DynamicResource Str_Lbl_New}" Click="New_Click"/>
-                                <MenuItem x:Name="CloseFileMenuItem" Header="{DynamicResource Str_Lbl_CloseFile}" Click="CloseFile_Click" IsEnabled="False"/>
-                            </ContextMenu>
-                        </Button.ContextMenu>
-                    </Button>
-                    <Button x:Name="SaveAsBtn" Style="{StaticResource QatButton}" Click="Save_Click" Content="{StaticResource Ico_Save}" ToolTip="{DynamicResource Str_TT_Save}" Margin="1,0,0,0">
-                        <Button.ContextMenu>
-                            <ContextMenu>
-                                <MenuItem Header="{DynamicResource Str_Lbl_SaveAs}" Click="SaveAs_Click"/>
-                                <MenuItem Header="{DynamicResource Str_Lbl_SaveFlattened}" Click="SaveFlattened_Click"/>
-                                <Separator/>
-                                <MenuItem x:Name="RemovePasswordItem" Header="{DynamicResource Str_Lbl_RemovePassword}" Click="RemovePassword_Click"/>
-                            </ContextMenu>
-                        </Button.ContextMenu>
-                    </Button>
-                    <Button Style="{StaticResource QatButton}" Click="Print_Click" Content="{StaticResource Ico_Print}" ToolTip="{DynamicResource Str_TT_Print}" Margin="1,0,0,0"/>
-                    <Button Style="{StaticResource QatButton}" Click="Undo_Click" Content="{StaticResource Ico_Undo}" ToolTip="{DynamicResource Str_TT_UndoLast}" Margin="1,0,0,0"/>
-                    <!-- Redo reuses the undo glyph mirrored: the Tabler subset ships 39 glyphs and
-                         adding one means re-subsetting the font, which this does not need. -->
-                    <Button Style="{StaticResource QatButton}" Click="Redo_Click" Content="{StaticResource Ico_Undo}" ToolTip="{DynamicResource Str_KS_Redo}" Margin="1,0,0,0"
-                            RenderTransformOrigin="0.5,0.5">
-                        <Button.RenderTransform>
-                            <ScaleTransform ScaleX="-1"/>
-                        </Button.RenderTransform>
-                    </Button>
-                </StackPanel>
-                <TextBlock Text="" x:Name="FileNameLabel" HorizontalAlignment="Center" VerticalAlignment="Center"
-                           Foreground="{DynamicResource ChromeTextDim}" FontFamily="{DynamicResource FontUI}" FontSize="{DynamicResource FsBody}"
-                           Typography.NumeralAlignment="Tabular"/>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button Content="{StaticResource Ico_Min}" Click="MinimizeBtn_Click" Style="{StaticResource ChromeButton}"/>
-                    <Button Content="{StaticResource Ico_Max}" Click="MaximizeBtn_Click" Style="{StaticResource ChromeButton}"/>
-                    <Button Content="{StaticResource Ico_WinClose}" Click="CloseBtn_Click" Style="{StaticResource ChromeCloseButton}"/>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <!-- Document tab strip ("compact chips", design-mockups/tabs/tab-strip-options.html option C).
+                     Chips are built in code-behind (MainWindow.Tabs.cs RefreshTabStrip); the empty start
+                     state shows no chip, only the + button. -->
+                <Border x:Name="TabStripHost" Grid.Column="0" Background="Transparent"
+                        Padding="10,0" SizeChanged="TabStripHost_SizeChanged">
+                    <DockPanel LastChildFill="False" VerticalAlignment="Center">
+                        <Button x:Name="TabMoreBtn" DockPanel.Dock="Right" Style="{StaticResource DocumentTabRoundButton}"
+                                Content="{StaticResource Ico_Chevron}" Margin="5,0,0,0" Visibility="Collapsed"
+                                ToolTip="{DynamicResource Str_Tab_AllTabs}" Click="TabMoreBtn_Click"/>
+                        <ScrollViewer x:Name="TabScroll" DockPanel.Dock="Left" Focusable="False" MaxWidth="0"
+                                      HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                                      Padding="0,2" PreviewMouseWheel="TabScroll_PreviewMouseWheel">
+                            <StackPanel x:Name="TabStrip" Orientation="Horizontal" VerticalAlignment="Center"/>
+                        </ScrollViewer>
+                        <Button x:Name="TabAddBtn" DockPanel.Dock="Left" Style="{StaticResource DocumentTabRoundButton}"
+                                ToolTip="{DynamicResource Str_Tab_New}" Click="TabAddBtn_Click">
+                            <Path Data="M 0,5.5 L 11,5.5 M 5.5,0 L 5.5,11" StrokeThickness="1.6"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        </Button>
+                    </DockPanel>
+                </Border>
+                <!-- Shows / hides the task panel (setting TaskPanelCollapsed). -->
+                <Button x:Name="PanelCollapseBtn" Grid.Column="1" Style="{StaticResource DocBarButton}"
+                        Content="{StaticResource Ico_Sidebar}" VerticalAlignment="Center" Margin="0,0,8,0"
+                        ToolTip="{DynamicResource Str_Panel_Collapse}" Click="PanelCollapseBtn_Click"
+                        RenderTransformOrigin="0.5,0.5"/>
+                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                    <!-- Icon-only: the UI Automation name is the localized caption, not the glyph. -->
+                    <Button Content="{StaticResource Ico_Min}" Click="MinimizeBtn_Click" Style="{StaticResource ChromeButton}" Height="47" FontSize="14"
+                            AutomationProperties.Name="{DynamicResource Str_Win_Minimize}"/>
+                    <Button Content="{StaticResource Ico_Max}" Click="MaximizeBtn_Click" Style="{StaticResource ChromeButton}" Height="47" FontSize="14"
+                            AutomationProperties.Name="{DynamicResource Str_Win_Maximize}"/>
+                    <Button Content="{StaticResource Ico_WinClose}" Click="CloseBtn_Click" Style="{StaticResource ChromeCloseButton}" Height="47" FontSize="14"
+                            AutomationProperties.Name="{DynamicResource Str_Win_Close}"/>
                 </StackPanel>
             </Grid>
         </Border>
 
-        <!-- Ribbon tab strip — mode tabs (left) connect into the band below; utilities (right) -->
-        <Border x:Name="RibbonTabBorder" Grid.Row="1" Background="{DynamicResource RibbonBg}" BorderBrush="{DynamicResource BorderDim}" BorderThickness="0,0,0,1">
-            <DockPanel LastChildFill="False" Margin="12,4,12,0">
-                <!-- RadioButtons (grouped) so clicking the active tab can't deselect it; RibbonTab targets ToggleButton (RadioButton's base). -->
-                <RadioButton x:Name="ModeViewTab"  GroupName="AppModeTabs" Style="{StaticResource RibbonTab}" Content="{DynamicResource Str_Mode_View}"  Checked="ModeTab_Checked" Tag="View"/>
-                <RadioButton x:Name="ModeEditTab"  GroupName="AppModeTabs" Style="{StaticResource RibbonTab}" Content="{DynamicResource Str_Mode_Edit}"  Checked="ModeTab_Checked" Tag="Edit"  Margin="2,0,0,0"/>
-                <RadioButton x:Name="ModePagesTab" GroupName="AppModeTabs" Style="{StaticResource RibbonTab}" Content="{DynamicResource Str_Mode_Pages}" Checked="ModeTab_Checked" Tag="Pages" Margin="2,0,0,0"/>
-                <RadioButton x:Name="ModeSignTab"  GroupName="AppModeTabs" Style="{StaticResource RibbonTab}" Content="{DynamicResource Str_Mode_Sign}"  Checked="ModeTab_Checked" Tag="Sign"  Margin="2,0,0,0"/>
-
-                <!-- Right-aligned utilities -->
-                <Button DockPanel.Dock="Right" Style="{StaticResource StudioIconButton}" Click="SettingsBtn_Click"
-                        Content="{StaticResource Ico_Settings}" FontFamily="{DynamicResource FontIcon}" ToolTip="{DynamicResource Str_TT_Settings}" Margin="0,2,0,2"/>
-                <Button DockPanel.Dock="Right" Style="{StaticResource StudioIconButton}" Click="OpenSearch_Click"
-                        Content="{StaticResource Ico_Search}" FontFamily="{DynamicResource FontIcon}" ToolTip="{DynamicResource Str_TT_Search}" Margin="0,2,4,2"/>
-                <Button x:Name="ModeWhatsNewTab" DockPanel.Dock="Right" Style="{StaticResource StudioModeTabButton}"
-                        Content="{DynamicResource Str_Mode_WhatsNew}" Click="WhatsNewTab_Click" Margin="0,2,2,2"/>
-                <Button x:Name="ModeAboutTab" DockPanel.Dock="Right" Style="{StaticResource StudioModeTabButton}"
-                        Content="{DynamicResource Str_Mode_About}" Click="AboutTab_Click" Margin="0,2,2,2"/>
-                <!-- Tools menu (document-level operations) -->
-                <Button x:Name="ToolsMenuBtn" DockPanel.Dock="Right" Style="{StaticResource StudioModeTabButton}" Click="FileMenu_Click" ToolTip="{DynamicResource Str_TT_Tools}" Margin="0,2,2,2">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock FontFamily="{DynamicResource FontIcon}" FontSize="16" Text="{StaticResource Ico_Settings}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                        <TextBlock Text="{DynamicResource Str_Lbl_Tools}" VerticalAlignment="Center"/>
-                        <TextBlock FontFamily="{DynamicResource FontIcon}" FontSize="13" Text="{StaticResource Ico_Chevron}" VerticalAlignment="Center" Margin="6,0,0,0"/>
-                    </StackPanel>
-                    <Button.ContextMenu>
-                        <ContextMenu>
-                            <MenuItem x:Name="ToolsNumberingMenuItem" Header="{DynamicResource Str_Tool_Numbering}" Click="ToolsNumbering_Click"/>
-                            <MenuItem x:Name="ToolsWatermarkMenuItem" Header="{DynamicResource Str_Tool_Watermark}" Click="ToolsWatermark_Click"/>
-                            <MenuItem x:Name="ToolsTransformMenuItem" Header="{DynamicResource Str_Tool_Transform}" Click="ToolsTransform_Click"/>
-                            <MenuItem x:Name="ToolsCompressMenuItem" Header="{DynamicResource Str_Tool_Compress}" Click="ToolsCompress_Click"/>
-                            <MenuItem x:Name="ToolsOcrMenuItem" Header="{DynamicResource Str_Tool_Ocr}" Click="ToolsOcr_Click"/>
-                            <MenuItem x:Name="ToolsOcrPageToClipboardMenuItem" Header="{DynamicResource Str_Tool_OcrClipboard}" Click="ToolsOcrPageToClipboard_Click"/>
-                            <MenuItem x:Name="ToolsOcrRegionMenuItem" Header="{DynamicResource Str_Tool_OcrRegion}" Click="ToolsOcrRegion_Click"/>
-                            <MenuItem x:Name="ToolsOcrExtractTextMenuItem" Header="{DynamicResource Str_Tool_OcrExtract}" Click="ToolsOcrExtractText_Click"/>
-                            <MenuItem x:Name="ToolsOcrLanguageMenuItem" Header="{DynamicResource Str_Tool_OcrLanguage}" Click="ToolsOcrLanguage_Click"/>
-                            <MenuItem x:Name="ToolsOcrFormMenuItem" Header="{DynamicResource Str_Tool_FormOcr}" Click="ToolsOcrForm_Click"/>
-                            <MenuItem x:Name="ToolsDocumentInfoMenuItem" Header="{DynamicResource Str_Tool_DocInfo}" Click="ToolsDocumentInfo_Click"/>
-                            <MenuItem x:Name="ToolsPreflightMenuItem" Header="{DynamicResource Str_Tool_Preflight}" Click="ToolsPreflight_Click"/>
-                            <MenuItem x:Name="ToolsCommentsMenuItem" Header="{DynamicResource Str_Tool_Comments}" Click="ToolsComments_Click"/>
-                            <MenuItem x:Name="ToolsExportImagesMenuItem" Header="{DynamicResource Str_Tool_ExportImages}" Click="ToolsExportImages_Click"/>
-                            <MenuItem x:Name="ToolsCompareMenuItem" Header="{DynamicResource Str_Tool_Compare}" Click="ToolsCompare_Click"/>
-                            <MenuItem x:Name="ToolsMeasureMenuItem" Header="{DynamicResource Str_Tool_Measure}" Click="ToolsMeasure_Click"/>
-                            <MenuItem x:Name="ToolsStraightenMenuItem" Header="{DynamicResource Str_Tool_Straighten}" Click="ToolsStraighten_Click"/>
-                            <Separator/>
-                            <MenuItem x:Name="ToolsRedactMenuItem" Header="{DynamicResource Str_Tool_Redact}" Click="ToolsRedact_Click"/>
-                            <MenuItem x:Name="ToolsProtectMenuItem" Header="{DynamicResource Str_Tool_Protect}" Click="ToolsProtect_Click"/>
-                            <MenuItem x:Name="ToolsSignMenuItem" Header="{DynamicResource Str_Tool_Sign}" Click="ToolsSign_Click"/>
-                            <MenuItem x:Name="ToolsSanitizeMenuItem" Header="{DynamicResource Str_Tool_Sanitize}" Click="ToolsSanitize_Click"/>
-                        </ContextMenu>
-                    </Button.ContextMenu>
-                </Button>
-            </DockPanel>
-        </Border>
-
-        <!-- Row 2 = the ribbon band plus the document tab strip under it. They share one row so
-             full screen (which zeroes row 2) hides both, and no other row index moves. -->
-        <DockPanel Grid.Row="2" LastChildFill="False">
-        <!-- Document tab strip ("compact chips", design-mockups/tabs/tab-strip-options.html option C).
-             Always shown. Chips are built in code-behind (MainWindow.Tabs.cs RefreshTabStrip); the
-             empty start state shows no chip, only the + button. -->
-        <Border x:Name="TabStripHost" DockPanel.Dock="Bottom" Height="36"
-                Background="{DynamicResource RibbonBand}"
-                BorderBrush="{DynamicResource BorderDim}" BorderThickness="0,0,0,1"
-                Padding="10,0" SizeChanged="TabStripHost_SizeChanged">
-            <DockPanel LastChildFill="False" VerticalAlignment="Center">
-                <Button x:Name="TabMoreBtn" DockPanel.Dock="Right" Style="{StaticResource DocumentTabRoundButton}"
-                        Content="{StaticResource Ico_Chevron}" Margin="5,0,0,0" Visibility="Collapsed"
-                        ToolTip="{DynamicResource Str_Tab_AllTabs}" Click="TabMoreBtn_Click"/>
-                <ScrollViewer x:Name="TabScroll" DockPanel.Dock="Left" Focusable="False" MaxWidth="0"
-                              HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
-                              Padding="0,2" PreviewMouseWheel="TabScroll_PreviewMouseWheel">
-                    <StackPanel x:Name="TabStrip" Orientation="Horizontal" VerticalAlignment="Center"/>
-                </ScrollViewer>
-                <Button x:Name="TabAddBtn" DockPanel.Dock="Left" Style="{StaticResource DocumentTabRoundButton}"
-                        ToolTip="{DynamicResource Str_Tab_New}" Click="TabAddBtn_Click">
-                    <Path Data="M 0,5.5 L 11,5.5 M 5.5,0 L 5.5,11" StrokeThickness="1.6"
-                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-                </Button>
-            </DockPanel>
-        </Border>
-
-        <!-- Ribbon band (contextual command groups; one mode panel visible at a time) -->
-        <Border x:Name="RibbonBandBorder" DockPanel.Dock="Top" Background="{DynamicResource RibbonBand}" BorderBrush="{DynamicResource BorderDim}" BorderThickness="0,0,0,1" Padding="10,8,10,6">
-          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False">
-            <Grid HorizontalAlignment="Left">
-              <!-- View panel: Layout group + Display group -->
-              <StackPanel x:Name="ModePanelView" Orientation="Horizontal" Visibility="Visible">
-                <StackPanel Margin="2,0">
-                  <StackPanel Orientation="Horizontal">
-                    <RadioButton x:Name="ViewSingleBtn" GroupName="ViewModeGroup" Style="{StaticResource RibbonToggle}" Checked="ViewSingle_Checked" ToolTip="{DynamicResource Str_View_Single}">
-                      <StackPanel><TextBlock FontFamily="{DynamicResource FontIcon}" FontSize="23" Text="{StaticResource Ico_Single}" HorizontalAlignment="Center"/><TextBlock Text="{DynamicResource Str_View_Single}" Margin="0,5,0,0" HorizontalAlignment="Center"/></StackPanel>
-                    </RadioButton>
-                    <RadioButton x:Name="ViewContinuousBtn" GroupName="ViewModeGroup" Style="{StaticResource RibbonToggle}" Checked="ViewContinuous_Checked" ToolTip="{DynamicResource Str_View_Continuous}">
-                      <StackPanel><TextBlock FontFamily="{DynamicResource FontIcon}" FontSize="23" Text="{StaticResource Ico_Continuous}" HorizontalAlignment="Center"/><TextBlock Text="{DynamicResource Str_View_Continuous}" Margin="0,5,0,0" HorizontalAlignment="Center"/></StackPanel>
-                    </RadioButton>
-                    <RadioButton x:Name="ViewTwoPageBtn" GroupName="ViewModeGroup" Style="{StaticResource RibbonToggle}" Checked="ViewTwoPage_Checked" ToolTip="{DynamicResource Str_View_TwoPage}">
-                      <StackPanel><TextBlock FontFamily="{DynamicResource FontIcon}" FontSize="23" Text="{StaticResource Ico_TwoPage}" HorizontalAlignment="Center"/><TextBlock Text="{DynamicResource Str_View_TwoPage}" Margin="0,5,0,0" HorizontalAlignment="Center"/></StackPanel>
-                    </RadioButton>
-                    <RadioButton x:Name="ViewGridBtn" GroupName="ViewModeGroup" Style="{StaticResource RibbonToggle}" Checked="ViewGrid_Checked" ToolTip="{DynamicResource Str_View_Grid}">
-                      <StackPanel><TextBlock FontFamily="{DynamicResource FontIcon}" FontSize="23" Text="{StaticResource Ico_Grid}" HorizontalAlignment="Center"/><TextBlock Text="{DynamicResource Str_View_Grid}" Margin="0,5,0,0" HorizontalAlignment="Center"/></StackPanel>
-                    </RadioButton>
-                  </StackPanel>
-                  <TextBlock Text="{StaticResource Grp_Layout}" FontFamily="{DynamicResource FontUI}" FontSize="{DynamicResource FsSidebarLabel}" FontWeight="SemiBold" Foreground="{DynamicResource RibbonGroupLabel}" HorizontalAlignment="Center" Margin="0,5,0,0"/>
-                </StackPanel>
-                <Border Width="1" Background="{DynamicResource BorderDim}" Margin="6,4,6,4"/>
-                <StackPanel Margin="2,0">
-                  <StackPanel Orientation="Horizontal">
-                    <Button x:Name="ViewFitBtn" Style="{StaticResource RibbonButton}" Click="ViewFit_Click" ToolTip="{DynamicResource Str_Lbl_Fit}">
-                      <StackPanel><TextBlock FontFamily="{DynamicResource FontIcon}" FontSize="23" Text="{StaticResource Ico_Fit}" HorizontalAlignment="Center"/><TextBlock Text="{DynamicResource Str_Lbl_Fit}" Margin="0,5,0,0" HorizontalAlignment="Center"/></StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource RibbonButton}" Click="RotatePagesToolbar_Click" ToolTip="{DynamicResource Str_TT_Rotate}">
-                      <StackPanel><TextBlock FontFamily="{DynamicResource FontIcon}" FontSize="23" Text="{StaticResource Ico_Rotate}" HorizontalAlignment="Center"/><TextBlock Text="{DynamicResource Str_Lbl_Rotate}" Margin="0,5,0,0" HorizontalAlignment="Center"/></StackPanel>
-                    </Button>
-                  </StackPanel>
-                  <TextBlock Text="{StaticResource Grp_Display}" FontFamily="{DynamicResource FontUI}" FontSize="{DynamicResource FsSidebarLabel}" FontWeight="SemiBold" Foreground="{DynamicResource RibbonGroupLabel}" HorizontalAlignment="Center" Margin="0,5,0,0"/>
-                </StackPanel>
-              </StackPanel>
-
-              <!-- Edit panel: Tools group + History group -->
-              <StackPanel x:Name="ModePanelEdit" Orientation="Horizontal" Visibility="Collapsed">
-                <StackPanel Margin="2,0">
-                  <StackPanel Orientation="Horizontal">
-                    <Button x:Name="ToolSelectBtn" Style="{StaticResource RibbonButton}" Click="ToolSelect_Click" ToolTip="{DynamicResource Str_TT_SelectTool}">
-                      <StackPanel><TextBlock FontFamily="{DynamicResource FontIcon}" FontSize="23" Text="{StaticResource Ico_Select}" HorizontalAlignment="Center"/><TextBlock Text="{DynamicResource Str_Lbl_Select}" Margin="0,5,0,0" HorizontalAlignment="Center"/></StackPanel>
-                    </Button>
-                    <Button x:Name="ToolTextBtn" Style="{StaticResource RibbonButton}" Click="ToolText_Click" ToolTip="{DynamicResource Str_TT_TextTool}">
-                      <StackPanel><TextBlock FontFamily="{DynamicResource FontIcon}" FontSize="23" Text="{StaticResource Ico_Text}" HorizontalAlignment="Center"/><TextBlock Text="{DynamicResource Str_Lbl_Text}" Margin="0,5,0,0" HorizontalAlignment="Center"/></StackPanel>
-                    </Button>
-                    <Button x:Name="ToolHighlightBtn" Style="{StaticResource RibbonButton}" Click="ToolHighlight_Click" ToolTip="{DynamicResource Str_TT_HighlightTool}">
-                      <StackPanel><TextBlock FontFamily="{DynamicResource FontIcon}" FontSize="23" Text="{StaticResource Ico_Highlight}" HorizontalAlignment="Center"/><TextBlock Text="{DynamicResource Str_Lbl_Highlight}" Margin="0,5,0,0" HorizontalAlignment="Center"/></StackPanel>
-                    </Button>
-                    <Button x:Name="ToolDrawBtn" Style="{StaticResource RibbonButton}" Click="ToolDraw_Click" ToolTip="{DynamicResource Str_TT_DrawTool}">
-                      <StackPanel><TextBlock FontFamily="{DynamicResource FontIcon}" FontSize="23" Text="{StaticResource Ico_Draw}" HorizontalAlignment="Center"/><TextBlock Text="{DynamicResource Str_Lbl_Draw}" Margin="0,5,0,0" HorizontalAlignment="Center"/></StackPanel>
-                    </Button>
-                    <Button x:Name="ToolLineBtn" Style="{StaticResource RibbonButton}" Click="ToolLine_Click" ToolTip="{DynamicResource Str_TT_LineTool}">
-                      <StackPanel>
-                        <Line X1="3" Y1="20" X2="20" Y2="3" StrokeThickness="2.2" Width="23" Height="23"
-                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center"/>
-                        <TextBlock Text="{DynamicResource Str_Lbl_Line}" Margin="0,5,0,0" HorizontalAlignment="Center"/>
-                      </StackPanel>
-                    </Button>
-                    <Button x:Name="ToolImageBtn" Style="{StaticResource RibbonButton}" Click="ToolImage_Click" ToolTip="{DynamicResource Str_TT_ImageTool}">
-                      <StackPanel><TextBlock FontFamily="{DynamicResource FontIcon}" FontSize="23" Text="{StaticResource Ico_Image}" HorizontalAlignment="Center"/><TextBlock Text="{DynamicResource Str_Lbl_Image}" Margin="0,5,0,0" HorizontalAlignment="Center"/></StackPanel>
-                    </Button>
-                    <Button x:Name="ToolCropBtn" Style="{StaticResource RibbonButton}" Click="ToolCrop_Click" ToolTip="{DynamicResource Str_TT_CropTool}">
-                      <StackPanel><TextBlock FontFamily="{DynamicResource FontIcon}" FontSize="23" Text="{StaticResource Ico_Crop}" HorizontalAlignment="Center"/><TextBlock Text="{DynamicResource Str_Lbl_Crop}" Margin="0,5,0,0" HorizontalAlignment="Center"/></StackPanel>
-                    </Button>
-                  </StackPanel>
-                  <TextBlock Text="{StaticResource Grp_Tools}" FontFamily="{DynamicResource FontUI}" FontSize="{DynamicResource FsSidebarLabel}" FontWeight="SemiBold" Foreground="{DynamicResource RibbonGroupLabel}" HorizontalAlignment="Center" Margin="0,5,0,0"/>
-                </StackPanel>
-                <Border Width="1" Background="{DynamicResource BorderDim}" Margin="6,4,6,4"/>
-                <StackPanel Margin="2,0">
-                  <StackPanel Orientation="Horizontal">
-                    <Button Style="{StaticResource RibbonButton}" Click="Undo_Click" ToolTip="{DynamicResource Str_TT_UndoLast}">
-                      <StackPanel><TextBlock FontFamily="{DynamicResource FontIcon}" FontSize="23" Text="{StaticResource Ico_Undo}" HorizontalAlignment="Center"/><TextBlock Text="{DynamicResource Str_Lbl_Undo}" Margin="0,5,0,0" HorizontalAlignment="Center"/></StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource RibbonButton}" Foreground="{DynamicResource DangerRed}" Click="ClearAnnotations_Click" ToolTip="{DynamicResource Str_TT_ClearAnnotations}">
-                      <StackPanel><TextBlock FontFamily="{DynamicResource FontIcon}" FontSize="23" Text="{StaticResource Ico_Clear}" HorizontalAlignment="Center"/><TextBlock Text="{DynamicResource Str_Lbl_Clear}" Margin="0,5,0,0" HorizontalAlignment="Center"/></StackPanel>
-                    </Button>
-                  </StackPanel>
-                  <TextBlock Text="{StaticResource Grp_History}" FontFamily="{DynamicResource FontUI}" FontSize="{DynamicResource FsSidebarLabel}" FontWeight="SemiBold" Foreground="{DynamicResource RibbonGroupLabel}" HorizontalAlignment="Center" Margin="0,5,0,0"/>
-                </StackPanel>
-              </StackPanel>
-
-              <!-- Pages panel: Organize group + Arrange group -->
-              <StackPanel x:Name="ModePanelPages" Orientation="Horizontal" Visibility="Collapsed">
-                <StackPanel Margin="2,0">
-                  <StackPanel Orientation="Horizontal">
-                    <Button Style="{StaticResource RibbonButton}" Click="Merge_Click" ToolTip="{DynamicResource Str_TT_MergePDFs}">
-                      <StackPanel><TextBlock FontFamily="{DynamicResource FontIcon}" FontSize="23" Text="{StaticResource Ico_Merge}" HorizontalAlignment="Center"/><TextBlock Text="{DynamicResource Str_Lbl_Merge}" Margin="0,5,0,0" HorizontalAlignment="Center"/></StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource RibbonButton}" Click="Split_Click" ToolTip="{DynamicResource Str_TT_ExtractPages}">
-                      <StackPanel><TextBlock FontFamily="{DynamicResource FontIcon}" FontSize="23" Text="{StaticResource Ico_Extract}" HorizontalAlignment="Center"/><TextBlock Text="{DynamicResource Str_Lbl_Extract}" Margin="0,5,0,0" HorizontalAlignment="Center"/></StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource RibbonButton}" Click="InsertBlankPage_Click" ToolTip="{DynamicResource Str_TT_InsertPage}">
-                      <StackPanel><TextBlock FontFamily="{DynamicResource FontIcon}" FontSize="23" Text="{StaticResource Ico_InsertPage}" HorizontalAlignment="Center"/><TextBlock Text="{DynamicResource Str_Lbl_InsertPage}" Margin="0,5,0,0" HorizontalAlignment="Center"/></StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource RibbonButton}" Foreground="{DynamicResource DangerRed}" Click="Delete_Click" ToolTip="{DynamicResource Str_TT_DeletePages}">
-                      <StackPanel><TextBlock FontFamily="{DynamicResource FontIcon}" FontSize="23" Text="{StaticResource Ico_Delete}" HorizontalAlignment="Center"/><TextBlock Text="{DynamicResource Str_Lbl_Delete}" Margin="0,5,0,0" HorizontalAlignment="Center"/></StackPanel>
-                    </Button>
-                  </StackPanel>
-                  <TextBlock Text="{StaticResource Grp_Organize}" FontFamily="{DynamicResource FontUI}" FontSize="{DynamicResource FsSidebarLabel}" FontWeight="SemiBold" Foreground="{DynamicResource RibbonGroupLabel}" HorizontalAlignment="Center" Margin="0,5,0,0"/>
-                </StackPanel>
-                <Border Width="1" Background="{DynamicResource BorderDim}" Margin="6,4,6,4"/>
-                <StackPanel Margin="2,0">
-                  <StackPanel Orientation="Horizontal">
-                    <Button Style="{StaticResource RibbonButton}" Click="MoveUp_Click" ToolTip="{DynamicResource Str_TT_MovePageUp}">
-                      <StackPanel><TextBlock FontFamily="{DynamicResource FontIcon}" FontSize="23" Text="{StaticResource Ico_MoveUp}" HorizontalAlignment="Center"/><TextBlock Text="{DynamicResource Str_Lbl_MoveUp}" Margin="0,5,0,0" HorizontalAlignment="Center"/></StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource RibbonButton}" Click="MoveDown_Click" ToolTip="{DynamicResource Str_TT_MovePageDown}">
-                      <StackPanel><TextBlock FontFamily="{DynamicResource FontIcon}" FontSize="23" Text="{StaticResource Ico_MoveDown}" HorizontalAlignment="Center"/><TextBlock Text="{DynamicResource Str_Lbl_MoveDown}" Margin="0,5,0,0" HorizontalAlignment="Center"/></StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource RibbonButton}" Click="RotatePagesToolbar_Click" ToolTip="{DynamicResource Str_TT_Rotate}">
-                      <StackPanel><TextBlock FontFamily="{DynamicResource FontIcon}" FontSize="23" Text="{StaticResource Ico_Rotate}" HorizontalAlignment="Center"/><TextBlock Text="{DynamicResource Str_Lbl_Rotate}" Margin="0,5,0,0" HorizontalAlignment="Center"/></StackPanel>
-                    </Button>
-                  </StackPanel>
-                  <TextBlock Text="{StaticResource Grp_Arrange}" FontFamily="{DynamicResource FontUI}" FontSize="{DynamicResource FsSidebarLabel}" FontWeight="SemiBold" Foreground="{DynamicResource RibbonGroupLabel}" HorizontalAlignment="Center" Margin="0,5,0,0"/>
-                </StackPanel>
-              </StackPanel>
-
-              <!-- Sign panel: Signature group -->
-              <StackPanel x:Name="ModePanelSign" Orientation="Horizontal" Visibility="Collapsed">
-                <StackPanel Margin="2,0">
-                  <StackPanel Orientation="Horizontal">
-                    <Button x:Name="ToolSignatureBtn" Style="{StaticResource RibbonButton}" Click="ToolSignature_Click" ToolTip="{DynamicResource Str_TT_SignatureTool}">
-                      <StackPanel><TextBlock FontFamily="{DynamicResource FontIcon}" FontSize="23" Text="{StaticResource Ico_Signature}" HorizontalAlignment="Center"/><TextBlock Text="{DynamicResource Str_Lbl_Signature}" Margin="0,5,0,0" HorizontalAlignment="Center"/></StackPanel>
-                    </Button>
-                  </StackPanel>
-                  <TextBlock Text="{StaticResource Grp_Signature}" FontFamily="{DynamicResource FontUI}" FontSize="{DynamicResource FsSidebarLabel}" FontWeight="SemiBold" Foreground="{DynamicResource RibbonGroupLabel}" HorizontalAlignment="Center" Margin="0,5,0,0"/>
-                </StackPanel>
-              </StackPanel>
-            </Grid>
-          </ScrollViewer>
-        </Border>
-        </DockPanel>
-
-        <!-- Main content -->
-        <Grid Grid.Row="3" x:Name="MainContentGrid">
+        <!-- Main content: page sidebar | splitter | canvas (with the floating document bar) | task panel.
+             HomeView covers the first three columns when Home is shown (or no document is open). -->
+        <Grid Grid.Row="1" Grid.Column="1" x:Name="MainContentGrid">
             <Grid.ColumnDefinitions>
                 <!-- SidebarCol never collapses to 0 — it shrinks to 24px (the toggle strip width). -->
                 <ColumnDefinition x:Name="SidebarCol" Width="180" MinWidth="24" MaxWidth="260"/>
                 <!-- Dedicated drag handle column — keeps the splitter independent of the sidebar content -->
                 <ColumnDefinition Width="6"/>
                 <ColumnDefinition Width="*"/>
+                <!-- Task panel (300 px; 0 when collapsed or on Home). -->
+                <ColumnDefinition x:Name="WizardPanelCol" Width="300"/>
             </Grid.ColumnDefinitions>
 
             <!-- Sidebar column: inner grid splits content from permanent toggle strip -->
@@ -740,7 +570,7 @@
                             <Button x:Name="SidebarPagesTab" Content="{DynamicResource Str_TabPages}"
                                     DockPanel.Dock="Left"
                                     Style="{StaticResource SidebarTabBtn}"
-                                    Foreground="{DynamicResource Accent}"
+                                    Foreground="{DynamicResource AccentText}"
                                     Click="SidebarPagesTab_Click"/>
                             <Button x:Name="SidebarOutlinesTab" Content="{DynamicResource Str_TabOutlines}"
                                     DockPanel.Dock="Right"
@@ -838,7 +668,7 @@
                     </DockPanel>
                 </Border>
 
-                <!-- Toggle strip — 24px wide vertical icon bar -->
+                <!-- Toggle strip — 24px wide vertical icon bar (settings and shortcuts moved to the rail footer) -->
                 <Border Grid.Column="1"
                         Background="{DynamicResource BgSidebar}"
                         BorderThickness="0">
@@ -846,24 +676,11 @@
                         <!-- Collapse/expand arrow at top -->
                         <Button x:Name="SidebarToggleBtn"
                                 Content="{StaticResource Ico_ChevronLeft}" ToolTip="{DynamicResource Str_TT_CollapseSidebar}"
+                                AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}"
                                 Style="{StaticResource StudioIconButton}"
                                 Width="24" Height="24" Padding="0"
                                 VerticalAlignment="Top" Margin="0,6,0,0"
                                 Click="SidebarToggle_Click"/>
-                        <!-- Settings and help icons pinned to bottom -->
-                        <StackPanel VerticalAlignment="Bottom" Margin="0,0,0,6">
-                            <Button Click="ShortcutHelp_Click"
-                                    Style="{StaticResource StudioIconButton}"
-                                    Content="{StaticResource Ico_Shortcuts}"
-                                    ToolTip="{DynamicResource Str_TT_KeyboardShortcuts}"
-                                    Width="24" Height="24" Padding="0" Margin="0,0,0,6"/>
-                            <Button x:Name="SettingsBtn"
-                                    Click="SettingsBtn_Click"
-                                    Style="{StaticResource StudioIconButton}"
-                                    Content="{StaticResource Ico_Settings}"
-                                    ToolTip="{DynamicResource Str_TT_Settings}"
-                                    Width="24" Height="24" Padding="0"/>
-                        </StackPanel>
                     </Grid>
                 </Border>
             </Grid>
@@ -907,55 +724,75 @@
                 </GridSplitter.Template>
             </GridSplitter>
 
-            <!-- Preview area -->
-            <Border Grid.Column="2" Background="{DynamicResource BgCanvas}">
+            <!-- Preview area: the floating document bar sits in its own band over the canvas colour, so it
+                 never covers a page and the fit-to-width/page arithmetic still sees the real viewport. -->
+            <Border Grid.Column="2" Background="{DynamicResource CanvasBg}">
                 <DockPanel LastChildFill="True">
-                <Grid>
-                    <!-- Drop zone -->
-                    <Border x:Name="DropZone" Background="Transparent"
-                            AllowDrop="True" Drop="DropZone_Drop" DragOver="DropZone_DragOver"
-                            MouseLeftButtonDown="DropZone_Click">
-                        <Border BorderBrush="{DynamicResource BorderDim}" BorderThickness="2"
-                                CornerRadius="8" Margin="40" Padding="40"
-                                HorizontalAlignment="Center" VerticalAlignment="Center"
-                                Background="Transparent" Style="{x:Null}">
-                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="320">
-                                <TextBlock Text="Drop PDF here" FontFamily="{DynamicResource FontUI}" FontSize="20"
-                                           Foreground="{DynamicResource TextSecondary}" HorizontalAlignment="Center"/>
-                                <TextBlock Text="or click to browse" FontFamily="{DynamicResource FontUI}" FontSize="13"
-                                           Foreground="{DynamicResource TextSecondary}" HorizontalAlignment="Center" Margin="0,8,0,0"/>
-                                <TextBlock x:Name="RecentHeader" Text="{DynamicResource Str_Recent}" Visibility="Collapsed"
-                                           FontFamily="{DynamicResource FontUI}" FontSize="12" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource TextDim}" HorizontalAlignment="Left" Margin="0,22,0,6"/>
-                                <ItemsControl x:Name="RecentList" Visibility="Collapsed" HorizontalAlignment="Stretch">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Background="Transparent" Padding="6,4" Margin="0,1" CornerRadius="5"
-                                                    MouseLeftButtonDown="RecentRow_Click" Cursor="Hand" Tag="{Binding Path}">
-                                                <DockPanel LastChildFill="True">
-                                                    <TextBlock DockPanel.Dock="Left" Text="{StaticResource Ico_Open}"
-                                                               FontFamily="{DynamicResource FontIcon}" FontSize="14"
-                                                               Foreground="{DynamicResource TextDim}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                                    <Button DockPanel.Dock="Right" Content="{StaticResource Ico_WinClose}"
-                                                            FontFamily="{DynamicResource FontIcon}" Style="{StaticResource StudioIconButton}"
-                                                            ToolTip="{DynamicResource Str_Recent_Remove}" Tag="{Binding Path}"
-                                                            Click="RecentRemove_Click" VerticalAlignment="Center"/>
-                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Dir}" Margin="10,0,8,0"
-                                                               FontFamily="{DynamicResource FontUI}" FontSize="11"
-                                                               Foreground="{DynamicResource TextDim}" VerticalAlignment="Center"
-                                                               TextTrimming="CharacterEllipsis" MaxWidth="140"/>
-                                                    <TextBlock Text="{Binding FileName}" FontFamily="{DynamicResource FontUI}" FontSize="13"
-                                                               Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"
-                                                               TextTrimming="CharacterEllipsis"/>
-                                                </DockPanel>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-                        </Border>
+                <!-- The Viewbox only ever scales DOWN: a narrow canvas column shrinks the bar instead of clipping it. -->
+                <Grid x:Name="DocBarBand" DockPanel.Dock="Top" Height="56" Visibility="Collapsed">
+                    <Viewbox StretchDirection="DownOnly" Stretch="Uniform" Margin="8,0">
+                    <Border x:Name="DocBar" Style="{StaticResource DocBarSurface}"
+                            HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <!-- Open (right-click: New / Close file / recent files) -->
+                            <Button x:Name="OpenMenuBtn" Style="{StaticResource DocBarButton}" Click="Open_Click"
+                                    Content="{StaticResource Ico_Open}" ToolTip="{DynamicResource Str_TT_Open}">
+                                <Button.ContextMenu>
+                                    <ContextMenu x:Name="OpenContextMenu" Opened="OpenContextMenu_Opened">
+                                        <MenuItem Header="{DynamicResource Str_Lbl_Open}" Click="Open_Click"/>
+                                        <MenuItem Header="{DynamicResource Str_Lbl_New}" Click="New_Click"/>
+                                        <MenuItem x:Name="CloseFileMenuItem" Header="{DynamicResource Str_Lbl_CloseFile}" Click="CloseFile_Click" IsEnabled="False"/>
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
+                            <Border Width="1" Height="20" Background="{DynamicResource LineSoft}" Margin="4,0"/>
+                            <Button x:Name="UndoBtn" Style="{StaticResource DocBarButton}" Click="Undo_Click"
+                                    Content="{StaticResource Ico_Undo}" ToolTip="{DynamicResource Str_DocBar_Undo}"/>
+                            <Button x:Name="RedoBtn" Style="{StaticResource DocBarButton}" Click="Redo_Click"
+                                    Content="{StaticResource Ico_Redo}" ToolTip="{DynamicResource Str_DocBar_Redo}"/>
+                            <Border Width="1" Height="20" Background="{DynamicResource LineSoft}" Margin="4,0"/>
+                            <Button x:Name="ZoomOutBtn" Style="{StaticResource DocBarButton}" Click="ZoomOut_Click"
+                                    Content="{StaticResource Ico_ZoomOut}" ToolTip="{DynamicResource Str_DocBar_ZoomOut}"/>
+                            <ComboBox x:Name="ZoomBox" Width="92" Height="28" VerticalAlignment="Center" Margin="2,0"
+                                      IsEditable="True" IsReadOnly="True"
+                                      Style="{StaticResource DarkComboBox}"
+                                      Background="Transparent" BorderBrush="Transparent"
+                                      SelectionChanged="ZoomBox_SelectionChanged" ToolTip="{DynamicResource Str_TT_ZoomLevel}">
+                                <ComboBoxItem Tag="fitpage" Content="{DynamicResource Str_Zoom_FitPage}"/>
+                                <ComboBoxItem Tag="fitwidth" Content="{DynamicResource Str_Zoom_FitWidth}"/>
+                                <ComboBoxItem Tag="0.5">50%</ComboBoxItem>
+                                <ComboBoxItem Tag="0.75">75%</ComboBoxItem>
+                                <ComboBoxItem Tag="1.0" IsSelected="True">100%</ComboBoxItem>
+                                <ComboBoxItem Tag="1.25">125%</ComboBoxItem>
+                                <ComboBoxItem Tag="1.5">150%</ComboBoxItem>
+                                <ComboBoxItem Tag="2.0">200%</ComboBoxItem>
+                            </ComboBox>
+                            <Button x:Name="ZoomInBtn" Style="{StaticResource DocBarButton}" Click="ZoomIn_Click"
+                                    Content="{StaticResource Ico_ZoomIn}" ToolTip="{DynamicResource Str_DocBar_ZoomIn}"/>
+                            <Border Width="1" Height="20" Background="{DynamicResource LineSoft}" Margin="4,0"/>
+                            <TextBlock x:Name="DocBarPageLabel" VerticalAlignment="Center" Margin="8,0"
+                                       FontFamily="{DynamicResource FontUI}" FontSize="12.5" FontWeight="Medium"
+                                       Foreground="{DynamicResource TextInk2}" Typography.NumeralAlignment="Tabular"/>
+                            <Border Width="1" Height="20" Background="{DynamicResource LineSoft}" Margin="4,0"/>
+                            <Button x:Name="PrintBtn" Style="{StaticResource DocBarButton}" Click="Print_Click"
+                                    Content="{StaticResource Ico_Print}" ToolTip="{DynamicResource Str_DocBar_Print}"/>
+                            <!-- Save (the icon shows the dirty state, MarkDirty); right-click: Save as / flatten / remove password -->
+                            <Button x:Name="SaveAsBtn" Style="{StaticResource DocBarButton}" Click="Save_Click"
+                                    Content="{StaticResource Ico_Save}" ToolTip="{DynamicResource Str_DocBar_Save}">
+                                <Button.ContextMenu>
+                                    <ContextMenu Opened="SaveContextMenu_Opened">
+                                        <MenuItem Header="{DynamicResource Str_Lbl_SaveAs}" Click="SaveAs_Click"/>
+                                        <MenuItem Header="{DynamicResource Str_Lbl_SaveFlattened}" Click="SaveFlattened_Click"/>
+                                        <Separator/>
+                                        <MenuItem x:Name="RemovePasswordItem" Header="{DynamicResource Str_Lbl_RemovePassword}" Click="RemovePassword_Click"/>
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
+                        </StackPanel>
                     </Border>
-
+                    </Viewbox>
+                </Grid>
+                <Grid>
                     <!-- PDF page with annotation overlay. FlowDirection is pinned LeftToRight so
                          a right-to-left UI locale (Hebrew/Arabic) never mirrors the document
                          coordinate space — otherwise canvas clicks and edit-box placement land
@@ -1000,13 +837,146 @@
                             </Grid>
                         </Border>
                     </ScrollViewer>
+
+                    <!-- Tool pill: shown over the canvas while a tool is armed and the task panel is collapsed
+                         (MainWindow.TaskRail.cs UpdateToolPill): the tool, its swatches, and (Task 9) the
+                         current step's primary button. -->
+                    <Border x:Name="ToolPill" Style="{StaticResource DocBarSurface}" Panel.ZIndex="101"
+                            HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18"
+                            Padding="10,6" Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="ToolPillGlyph" FontFamily="{DynamicResource FontIcon}" FontSize="17"
+                                       Foreground="{DynamicResource AccentText}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock x:Name="ToolPillName" FontFamily="{DynamicResource FontUI}" FontSize="13" FontWeight="Medium"
+                                       Foreground="{DynamicResource TextInk}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <ContentControl x:Name="ToolPillOptions" Focusable="False" IsTabStop="False" VerticalAlignment="Center"/>
+                            <!-- Fill and sign's date step: "Place today's date" stays reachable with the panel collapsed. -->
+                            <Button x:Name="ToolPillDateBtn" Style="{StaticResource WizardSecondaryButton}" Height="32"
+                                    Margin="10,0,0,0" Visibility="Collapsed" Click="ToolPillDateBtn_Click"
+                                    Content="{DynamicResource Str_Sign_PlaceDate}"
+                                    AutomationProperties.Name="{DynamicResource Str_Sign_PlaceDate}"/>
+                            <Button x:Name="ToolPillPrimaryBtn" Style="{StaticResource WizardPrimaryButton}" Height="32"
+                                    Margin="10,0,0,0" Visibility="Collapsed" Click="ToolPillPrimaryBtn_Click"/>
+                        </StackPanel>
+                    </Border>
                 </Grid>
                 </DockPanel>
             </Border>
+
+            <!-- Task panel: the active task's wizard (Task 9 renderer) or its command list, or the
+                 "Open a PDF first" card. Content is built in MainWindow.TaskRail.cs. -->
+            <Border x:Name="WizardPanelBorder" Grid.Column="3" Background="{DynamicResource WizardBg}"
+                    BorderBrush="{DynamicResource LineSoft}" BorderThickness="1,0,0,0">
+                <DockPanel LastChildFill="True">
+                    <TextBlock x:Name="FileNameLabel" DockPanel.Dock="Top" Text="" Margin="20,18,20,0"
+                               FontFamily="{DynamicResource FontUI}" FontSize="11.5" FontWeight="SemiBold"
+                               Foreground="{DynamicResource AccentText}" TextTrimming="CharacterEllipsis"
+                               Typography.NumeralAlignment="Tabular"/>
+                    <ContentControl x:Name="WizardPanelHost" Focusable="False" IsTabStop="False"
+                                    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+                </DockPanel>
+            </Border>
+
+            <!-- Home view (MainWindow.Home.cs): greeting, drop zone, quick tasks and recent files. Shown
+                 when Home is selected and whenever no document is open. A drop anywhere on it opens
+                 each PDF in its own tab; a click on the drop zone (or Choose files) browses. -->
+            <Grid x:Name="HomeView" Grid.Column="0" Grid.ColumnSpan="3" Panel.ZIndex="50"
+                  Background="{DynamicResource BgDark}" Visibility="Collapsed"
+                  AllowDrop="True" Drop="DropZone_Drop" DragOver="DropZone_DragOver"
+                  DragEnter="HomeView_DragEnter" PreviewDragOver="HomeView_PreviewDragOver" DragLeave="HomeView_DragLeave" PreviewDrop="HomeView_PreviewDrop"
+                  IsVisibleChanged="HomeView_IsVisibleChanged">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                    <StackPanel x:Name="HomeContent" Margin="56,40,56,40" MaxWidth="1240" SizeChanged="HomeContent_SizeChanged">
+                        <TextBlock x:Name="HomeGreeting" FontFamily="{DynamicResource FontUI}" FontSize="26" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextInk}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{DynamicResource Str_Home_Subtitle}" FontFamily="{DynamicResource FontUI}" FontSize="13.5"
+                                   Foreground="{DynamicResource TextInk2}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+
+                        <Grid x:Name="DropZone" Height="150" Margin="0,28,0,0" Cursor="Hand" Background="Transparent"
+                              MouseLeftButtonDown="DropZone_Click" AutomationProperties.AutomationId="HomeDropZone">
+                            <Rectangle x:Name="HomeDropOutline" RadiusX="18" RadiusY="18" Fill="{DynamicResource CardBg}"
+                                       Stroke="{DynamicResource LineStrong}" StrokeThickness="2" StrokeDashArray="4 3"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20,0">
+                                <Border Width="54" Height="54" CornerRadius="16" Background="{DynamicResource AccentDim}" VerticalAlignment="Center">
+                                    <TextBlock Text="{StaticResource Ico_Open}" FontFamily="{DynamicResource FontIcon}" FontSize="26"
+                                               Foreground="{DynamicResource AccentText}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel Margin="18,0,0,0" VerticalAlignment="Center" MaxWidth="360">
+                                    <TextBlock Text="{DynamicResource Str_Home_Drop}" FontFamily="{DynamicResource FontUI}" FontSize="15"
+                                               FontWeight="SemiBold" Foreground="{DynamicResource TextInk}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{DynamicResource Str_Home_DropSub}" FontFamily="{DynamicResource FontUI}" FontSize="13.5"
+                                               Foreground="{DynamicResource TextInk2}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <Button x:Name="HomeChooseBtn" Style="{StaticResource WizardPrimaryButton}" Margin="38,0,0,0"
+                                        VerticalAlignment="Center" Click="Open_Click"
+                                        AutomationProperties.AutomationId="HomeChooseBtn"
+                                        AutomationProperties.Name="{DynamicResource Str_Home_Choose}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{StaticResource Ico_Open}" FontFamily="{DynamicResource FontIcon}" FontSize="16"
+                                                   VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <TextBlock Text="{DynamicResource Str_Home_Choose}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Text="{DynamicResource Str_Home_Quick}" FontFamily="{DynamicResource FontUI}" FontSize="14"
+                                   FontWeight="SemiBold" Foreground="{DynamicResource TextInk}" Margin="0,28,0,12"/>
+                        <!-- Negative right/bottom margin: each card carries the gap on its own right/bottom. -->
+                        <UniformGrid x:Name="HomeQuickGrid" Columns="4" Margin="0,0,-12,-12">
+                            <Button Style="{StaticResource HomeQuickCard}" Tag="{StaticResource Ico_Signature}" Margin="0,0,12,12"
+                                    Click="HomeQuickSign_Click" AutomationProperties.AutomationId="HomeQuickSign"
+                                    AutomationProperties.Name="{DynamicResource Str_Home_QuickSign}">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource Str_Home_QuickSign}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{DynamicResource Str_Home_QuickSignSub}" FontSize="12.5" Foreground="{DynamicResource TextInk3}"
+                                               TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource HomeQuickCard}" Tag="{StaticResource Ico_Merge}" Margin="0,0,12,12"
+                                    Click="HomeQuickMerge_Click" AutomationProperties.AutomationId="HomeQuickMerge"
+                                    AutomationProperties.Name="{DynamicResource Str_Home_QuickMerge}">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource Str_Home_QuickMerge}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{DynamicResource Str_Home_QuickMergeSub}" FontSize="12.5" Foreground="{DynamicResource TextInk3}"
+                                               TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource HomeQuickCard}" Tag="{StaticResource Ico_Compress}" Margin="0,0,12,12"
+                                    Click="HomeQuickShrink_Click" AutomationProperties.AutomationId="HomeQuickShrink"
+                                    AutomationProperties.Name="{DynamicResource Str_Home_QuickShrink}">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource Str_Home_QuickShrink}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{DynamicResource Str_Home_QuickShrinkSub}" FontSize="12.5" Foreground="{DynamicResource TextInk3}"
+                                               TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource HomeQuickCard}" Tag="{StaticResource Ico_Lock}" Margin="0,0,12,12"
+                                    Click="HomeQuickProtect_Click" AutomationProperties.AutomationId="HomeQuickProtect"
+                                    AutomationProperties.Name="{DynamicResource Str_Home_QuickProtect}">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource Str_Home_QuickProtect}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{DynamicResource Str_Home_QuickProtectSub}" FontSize="12.5" Foreground="{DynamicResource TextInk3}"
+                                               TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                </StackPanel>
+                            </Button>
+                        </UniformGrid>
+
+                        <!-- Recent files: built in MainWindow.Home.cs (PopulateRecentList); hidden when the
+                             "don't remember recent files" setting is on. -->
+                        <TextBlock x:Name="RecentHeader" Text="{DynamicResource Str_Home_Recent}" FontFamily="{DynamicResource FontUI}"
+                                   FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextInk}" Margin="0,28,0,12"/>
+                        <TextBlock x:Name="HomeNoRecentText" Text="{DynamicResource Str_Home_NoRecent}" FontFamily="{DynamicResource FontUI}"
+                                   FontSize="13" Foreground="{DynamicResource TextInk3}" Visibility="Collapsed"/>
+                        <UniformGrid x:Name="RecentGrid" Columns="5" Margin="0,0,-14,-14" VerticalAlignment="Top"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
         </Grid>
 
-        <!-- Status bar -->
-        <Border x:Name="StatusBarBorder" Grid.Row="4" Background="{DynamicResource ChromeBg}" BorderBrush="{DynamicResource BorderDim}" BorderThickness="0,1,0,0">
+        <!-- Status bar (status text, portable badge, permissions notice); zoom moved to the document bar. -->
+        <Border x:Name="StatusBarBorder" Grid.Row="2" Grid.Column="1" Background="{DynamicResource ChromeBg}" BorderBrush="{DynamicResource LineSoft}" BorderThickness="0,1,0,0">
             <Grid Margin="14,0">
                 <TextBlock x:Name="StatusText" Text="{DynamicResource Str_Ready}"
                            Cursor="Hand" MouseLeftButtonDown="StatusText_MouseLeftButtonDown"
@@ -1025,7 +995,7 @@
                     <Button x:Name="InstallBtn" Content="{DynamicResource Str_InstallBtn}"
                             Click="Install_Click"
                             FontFamily="{DynamicResource FontUI}" FontSize="{DynamicResource FsStatus}"
-                            Foreground="{DynamicResource Accent}"
+                            Foreground="{DynamicResource AccentText}"
                             Background="Transparent"
                             BorderThickness="1" BorderBrush="{DynamicResource AccentDim}"
                             Padding="8,1" Cursor="Hand"
@@ -1071,30 +1041,13 @@
                             <Run Text="Liraz Amir"/>
                         </Hyperlink>
                     </TextBlock>
-                    <!-- Zoom cluster (relocated from the old toolbar) -->
-                    <Border Width="1" Height="16" Background="{DynamicResource BorderDim}" Margin="14,0,12,0"/>
-                    <Button x:Name="ZoomOutBtn" Style="{StaticResource QatButton}" Width="26" Height="26" FontSize="15" Click="ZoomOut_Click" Content="{StaticResource Ico_ZoomOut}" ToolTip="{DynamicResource Str_TT_ZoomOut}"/>
-                    <ComboBox x:Name="ZoomBox" Width="92" Height="24" VerticalAlignment="Center" Margin="3,0"
-                              IsEditable="True" IsReadOnly="True"
-                              Style="{StaticResource DarkComboBox}"
-                              SelectionChanged="ZoomBox_SelectionChanged" ToolTip="{DynamicResource Str_TT_ZoomLevel}">
-                        <ComboBoxItem Tag="fitpage" Content="{DynamicResource Str_Zoom_FitPage}"/>
-                        <ComboBoxItem Tag="fitwidth" Content="{DynamicResource Str_Zoom_FitWidth}"/>
-                        <ComboBoxItem Tag="0.5">50%</ComboBoxItem>
-                        <ComboBoxItem Tag="0.75">75%</ComboBoxItem>
-                        <ComboBoxItem Tag="1.0" IsSelected="True">100%</ComboBoxItem>
-                        <ComboBoxItem Tag="1.25">125%</ComboBoxItem>
-                        <ComboBoxItem Tag="1.5">150%</ComboBoxItem>
-                        <ComboBoxItem Tag="2.0">200%</ComboBoxItem>
-                    </ComboBox>
-                    <Button x:Name="ZoomInBtn" Style="{StaticResource QatButton}" Width="26" Height="26" FontSize="15" Click="ZoomIn_Click" Content="{StaticResource Ico_ZoomIn}" ToolTip="{DynamicResource Str_TT_ZoomIn}"/>
                 </StackPanel>
             </Grid>
         </Border>
 
         <!-- Settings overlay -->
         <Grid x:Name="SettingsOverlay"
-              Grid.RowSpan="5"
+              Grid.RowSpan="3" Grid.ColumnSpan="2"
               Panel.ZIndex="9999"
               Visibility="Collapsed"
               Background="Transparent"
@@ -1103,7 +1056,7 @@
                  can bind to it (no converter needed) and the card scrolls on short screens. -->
             <Grid x:Name="SettingsBounds"
                   HorizontalAlignment="Left" VerticalAlignment="Stretch"
-                  Margin="8,48,0,36">
+                  Margin="8,48,0,64">
             <Border Style="{StaticResource StudioOverlayCard}"
                     Padding="20,16,20,20"
                     VerticalAlignment="Bottom"
@@ -1279,7 +1232,7 @@
 
         <!-- Keyboard shortcut overlay — neutral dark dim regardless of theme -->
         <Grid x:Name="ShortcutOverlay"
-              Grid.RowSpan="5"
+              Grid.RowSpan="3" Grid.ColumnSpan="2"
               Panel.ZIndex="10000"
               Visibility="Collapsed"
               Background="#88000000"
@@ -1381,7 +1334,7 @@
         </Grid>
         <!-- About overlay -->
         <Grid x:Name="AboutOverlay"
-              Grid.RowSpan="5"
+              Grid.RowSpan="3" Grid.ColumnSpan="2"
               Panel.ZIndex="10001"
               Visibility="Collapsed"
               Background="#88000000"
@@ -1479,7 +1432,7 @@
 
         <!-- What's New (changelog) overlay -->
         <Grid x:Name="WhatsNewOverlay"
-              Grid.RowSpan="5"
+              Grid.RowSpan="3" Grid.ColumnSpan="2"
               Panel.ZIndex="10001"
               Visibility="Collapsed"
               Background="#88000000"
@@ -1510,7 +1463,7 @@
 
         <!-- OCR progress overlay (per-page status + cancel) -->
         <Grid x:Name="OcrProgressOverlay"
-              Grid.RowSpan="5"
+              Grid.RowSpan="3" Grid.ColumnSpan="2"
               Panel.ZIndex="10003"
               Visibility="Collapsed"
               Background="#88000000">
@@ -1536,7 +1489,7 @@
 
         <!-- Update-available overlay -->
         <Grid x:Name="UpdateOverlay"
-              Grid.RowSpan="5"
+              Grid.RowSpan="3" Grid.ColumnSpan="2"
               Panel.ZIndex="10002"
               Visibility="Collapsed"
               Background="#88000000"
@@ -1570,7 +1523,7 @@
 
         <!-- Font-missing toast -->
         <Grid x:Name="ToastHost"
-              Grid.RowSpan="5"
+              Grid.RowSpan="3" Grid.ColumnSpan="2"
               Panel.ZIndex="10000"
               Visibility="Collapsed"
               Background="{x:Null}">
@@ -1598,7 +1551,7 @@
 
         <!-- Film grain overlay - main content area only -->
         <Border x:Name="GrainOverlay"
-                Grid.Row="3"
+                Grid.Row="1" Grid.Column="1"
                 IsHitTestVisible="False"
                 Opacity="0.15"
                 Panel.ZIndex="9999">

@@ -295,7 +295,12 @@ namespace Scalpel
                 // Skip ScrollBar repeat-buttons / thumbs — they auto-fire on the hot path and are not meaningful clicks.
                 if (src is System.Windows.Controls.Primitives.RepeatButton ||
                     src is System.Windows.Controls.Primitives.Thumb) return;
-                string name = !string.IsNullOrEmpty(src?.Name) ? src!.Name : src?.GetType().Name ?? "?";
+                // Controls built in code (rail tasks, task-panel rows, wizard buttons, Home cards)
+                // have no x:Name, only an AutomationId: log that, so the click is identifiable.
+                string? automationId = src is null ? null : System.Windows.Automation.AutomationProperties.GetAutomationId(src);
+                string name = !string.IsNullOrEmpty(src?.Name) ? src!.Name
+                            : !string.IsNullOrEmpty(automationId) ? automationId!
+                            : src?.GetType().Name ?? "?";
                 string? label = (src as ContentControl)?.Content as string
                                 ?? (src as ContentControl)?.Content?.ToString();
                 Scalpel.Services.Logger.Info("UI", "click", name,
@@ -951,9 +956,6 @@ namespace Scalpel
         }
 
         // ── Recent files (most-recent first, capped, de-duplicated) ──────────
-        internal static System.Collections.Generic.List<string> GetRecentFiles() =>
-            Scalpel.Services.RecentFiles.Parse(GetSetting("RecentFiles"));
-
         /// <summary>Setting name for the recent-files privacy toggle.</summary>
         internal const string NoRecentFilesSetting = "NoRecentFiles";
 
@@ -965,17 +967,20 @@ namespace Scalpel
             // On a shared machine the list of documents someone opened is itself sensitive, so
             // this is an explicit opt-out rather than something buried in a history file.
             if (RecentFilesDisabled) return;
-            try { SetSetting("RecentFiles", Scalpel.Services.RecentFiles.Serialize(
-                Scalpel.Services.RecentFiles.Add(GetRecentFiles(), path))); }
+            try { SetSetting("RecentFiles", Scalpel.Services.RecentFiles.SerializeEntries(
+                Scalpel.Services.RecentFiles.AddEntry(GetRecentEntries(), path, System.DateTime.UtcNow))); }
             catch { }
         }
 
         internal static void RemoveRecentFile(string path)
         {
-            try { SetSetting("RecentFiles", Scalpel.Services.RecentFiles.Serialize(
-                Scalpel.Services.RecentFiles.Remove(GetRecentFiles(), path))); }
+            try { SetSetting("RecentFiles", Scalpel.Services.RecentFiles.SerializeEntries(
+                Scalpel.Services.RecentFiles.RemoveEntry(GetRecentEntries(), path))); }
             catch { }
         }
+
+        internal static System.Collections.Generic.List<Scalpel.Services.RecentEntry> GetRecentEntries() =>
+            Scalpel.Services.RecentFiles.ParseEntries(GetSetting("RecentFiles"));
 
         internal static void ClearRecentFiles() => SetSetting("RecentFiles", "");
 

@@ -26,14 +26,6 @@ namespace Scalpel
         // File toolbar handlers
         // ============================================================
 
-        // Generic "open the ContextMenu attached to this button" handler — used by the
-        // Open split-button chevron (Open / New / Close File).
-        private void FileMenu_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is Button b && b.ContextMenu is not null)
-            { b.ContextMenu.PlacementTarget = b; b.ContextMenu.IsOpen = true; }
-        }
-
         // Toolbar wrapper — rotates CW (90°) for the Pages mode panel button.
         private void RotatePagesToolbar_Click(object sender, RoutedEventArgs e) => RotatePages_Click(90);
 
@@ -116,14 +108,25 @@ namespace Scalpel
         {
             if (_doc is null) { ScalpelDialog.Show(this, "Open a PDF first."); return; }
             if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)) return;
-            var doc = _doc;
             var dlg = new OpenFileDialog { Filter = "PDF files|*.pdf", Title = "Select PDF to merge", Multiselect = true };
             if (dlg.ShowDialog(this) != true) return;
+            MergeFiles(dlg.FileNames);
+        }
+
+        /// <summary>
+        /// Appends every page of <paramref name="files"/> to the open document (the Merge command,
+        /// and Home's "Combine files" for the files picked after the first).
+        /// </summary>
+        private void MergeFiles(string[] files)
+        {
+            if (_doc is null || files.Length == 0) return;
+            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)) return;
+            var doc = _doc;
             // PdfSharpCore's Import open needs no password for an owner-restricted file, so its pages
             // would arrive in this document with none of its author's restrictions. Each restricted
             // file must be unlocked with its own owner password first; cancelling one cancels the
             // whole merge before anything is imported.
-            foreach (var file in dlg.FileNames)
+            foreach (var file in files)
             {
                 if (!Scalpel.Services.PdfPermissions.WriteOutNeedsUnlock(Scalpel.Services.PdfPermissions.Read(file))) continue;
                 Scalpel.Services.Logger.Info("Permissions", "perm.merge.restricted", "Merging a restricted file needs its owner password",
@@ -132,7 +135,7 @@ namespace Scalpel
             }
             try
             {
-                foreach (var file in dlg.FileNames)
+                foreach (var file in files)
                 {
                     int pageOffset = doc.PageCount;
 
@@ -152,8 +155,8 @@ namespace Scalpel
                 // Merged pages are appended after the existing ones, so every unsaved annotation
                 // keeps its page index: no remap, just keep them.
                 SaveTempAndReload(keepAnnotations: true);
-                SetStatus($"Merged {dlg.FileNames.Length} file(s) - {_doc?.PageCount} total pages");
-                Scalpel.Services.Logger.Info("File", "merge.success", "PDFs merged", new { added = dlg.FileNames.Length });
+                SetStatus($"Merged {files.Length} file(s) - {_doc?.PageCount} total pages");
+                Scalpel.Services.Logger.Info("File", "merge.success", "PDFs merged", new { added = files.Length });
             }
             catch (Exception ex)
             {
@@ -500,6 +503,7 @@ namespace Scalpel
                     DrawAnnotationsOnDocument();
                     Scalpel.Services.PdfSaveGuard.Save(_doc, saveTarget);
                     written = true;
+                    _s.SavesWritten++;
                     _doc.Close();
                     string? previousWorking = _currentFile;
                     // PdfSharpCore can reject the clean copy it just wrote; recover via PDFium.
@@ -514,6 +518,7 @@ namespace Scalpel
                 {
                     Scalpel.Services.PdfSaveGuard.Save(_doc, saveTarget);
                     written = true;
+                    _s.SavesWritten++;
                 }
 
                 MarkDirty(false);
@@ -562,18 +567,6 @@ namespace Scalpel
         // handles the empty-doc and no-real-path (repaired temp-backed open -> Save As)
         // cases, and this matches the Ctrl+S shortcut behaviour.
         private void Save_Click(object sender, RoutedEventArgs e) => SaveInPlace();
-
-        // Chevron beside Save: drops the Save As menu (same pattern as FileMenu_Click).
-        private void SaveMenu_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is Button b && b.ContextMenu is not null)
-            {
-                // Removing a password is only meaningful for a file that had one.
-                if (RemovePasswordItem is not null)
-                    RemovePasswordItem.IsEnabled = _doc is not null && _openedProtected;
-                b.ContextMenu.PlacementTarget = b; b.ContextMenu.IsOpen = true;
-            }
-        }
 
         /// <summary>
         /// Saves the open document back over the original with its password protection dropped.
@@ -679,6 +672,7 @@ namespace Scalpel
                     Scalpel.Services.PdfSaveGuard.Save(_doc, tempClean);
                     DrawAnnotationsOnDocument();
                     Scalpel.Services.PdfSaveGuard.Save(_doc, dlg.FileName);
+                    _s.SavesWritten++;
                     _doc.Close();
                     string? previousWorking = _currentFile;
                     // PdfSharpCore can reject the clean copy it just wrote; recover via PDFium.
@@ -696,6 +690,7 @@ namespace Scalpel
                 else
                 {
                     Scalpel.Services.PdfSaveGuard.Save(_doc, dlg.FileName);
+                    _s.SavesWritten++;
                     _originalFile = dlg.FileName;
                     FileNameLabel.Text = System.IO.Path.GetFileName(dlg.FileName);
                     MarkDirty(false);

@@ -12,7 +12,7 @@ namespace Scalpel
     public partial class MainWindow
     {
         private bool _fullScreen;
-        private GridLength _fsRow0, _fsRow1, _fsRow2, _fsRow4, _fsSidebarW, _fsSplitterW;
+        private GridLength _fsRow0, _fsRow2, _fsRailW, _fsSidebarW, _fsSplitterW;
         private double _fsSidebarMin;
         private WindowState _fsPrevState;
         private bool _fsPrevTopmost;
@@ -40,11 +40,11 @@ namespace Scalpel
             _fullScreen = entering;
             var v = entering ? Visibility.Collapsed : Visibility.Visible;
 
-            TitleBarBorder.Visibility   = v;
-            RibbonTabBorder.Visibility  = v;
-            RibbonBandBorder.Visibility = v;
-            TabStripHost.Visibility     = v;
-            StatusBarBorder.Visibility  = v;
+            // Task Home frame: rail, top strip (tabs + window controls) and status bar go; the
+            // task panel and the document bar follow _fullScreen in RefreshTaskView.
+            TaskRail.Visibility        = v;
+            TopStripBorder.Visibility  = v;
+            StatusBarBorder.Visibility = v;
 
             if (entering)
             {
@@ -56,13 +56,11 @@ namespace Scalpel
                 SidebarSplitter.Visibility = Visibility.Collapsed;
 
                 _fsRow0 = RootGrid.RowDefinitions[0].Height;
-                _fsRow1 = RootGrid.RowDefinitions[1].Height;
                 _fsRow2 = RootGrid.RowDefinitions[2].Height;
-                _fsRow4 = RootGrid.RowDefinitions[4].Height;
+                _fsRailW = RailCol.Width;
                 RootGrid.RowDefinitions[0].Height = new GridLength(0);
-                RootGrid.RowDefinitions[1].Height = new GridLength(0);
                 RootGrid.RowDefinitions[2].Height = new GridLength(0);
-                RootGrid.RowDefinitions[4].Height = new GridLength(0);
+                RailCol.Width = new GridLength(0);
 
                 _fsSidebarW   = _sidebarCol.Width;
                 _fsSidebarMin = _sidebarCol.MinWidth;
@@ -93,9 +91,8 @@ namespace Scalpel
             else
             {
                 RootGrid.RowDefinitions[0].Height = _fsRow0;
-                RootGrid.RowDefinitions[1].Height = _fsRow1;
                 RootGrid.RowDefinitions[2].Height = _fsRow2;
-                RootGrid.RowDefinitions[4].Height = _fsRow4;
+                RailCol.Width = _fsRailW;
                 _sidebarCol.MinWidth = _fsSidebarMin;
                 _sidebarCol.Width = _fsSidebarW;
                 MainContentGrid.ColumnDefinitions[1].Width = _fsSplitterW;
@@ -111,6 +108,7 @@ namespace Scalpel
                 Left = _fsPrevLeft; Top = _fsPrevTop; Width = _fsPrevW; Height = _fsPrevH;
                 if (_fsPrevState == WindowState.Maximized) WindowState = WindowState.Maximized;
             }
+            RefreshTaskView();
         }
 
         // Full monitor bounds (taskbar incl.) of the current monitor, in DIPs. Reuses the P/Invoke
@@ -142,6 +140,7 @@ namespace Scalpel
             };
             Grid.SetRow(toast, 0);
             Grid.SetRowSpan(toast, RootGrid.RowDefinitions.Count);
+            Grid.SetColumnSpan(toast, RootGrid.ColumnDefinitions.Count);
             Panel.SetZIndex(toast, 99999);
             RootGrid.Children.Add(toast);
             _fsHintBorder = toast;

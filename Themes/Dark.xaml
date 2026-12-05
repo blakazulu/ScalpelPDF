@@ -3,49 +3,67 @@
                     xmlns:po="http://schemas.microsoft.com/winfx/2006/xaml/presentation/options"
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
-    <!-- Studio Dark theme -->
-    <SolidColorBrush x:Key="BgCanvas"      Color="#0A0B0E" po:Freeze="True"/>
-    <SolidColorBrush x:Key="BgDark"        Color="#14161A" po:Freeze="True"/>
-    <SolidColorBrush x:Key="BgPanel"       Color="#181B21" po:Freeze="True"/>
-    <SolidColorBrush x:Key="BgSidebar"     Color="#0D0F12" po:Freeze="True"/>
-    <SolidColorBrush x:Key="BgModal"       Color="#14161A" po:Freeze="True"/>
-    <SolidColorBrush x:Key="BgHover"       Color="#2A2E36" po:Freeze="True"/>
+    <!-- Dark theme: warm charcoal counterpart of the Light palette (Task Home redesign).
+         Every text token is at least 4.5:1 against the surfaces it sits on. Built-in accent is Amber. -->
+    <SolidColorBrush x:Key="BgCanvas"      Color="#121110" po:Freeze="True"/>
+    <SolidColorBrush x:Key="BgDark"        Color="#1A1815" po:Freeze="True"/>
+    <SolidColorBrush x:Key="BgPanel"       Color="#23211D" po:Freeze="True"/>
+    <SolidColorBrush x:Key="BgSidebar"     Color="#211F1B" po:Freeze="True"/>
+    <SolidColorBrush x:Key="BgModal"       Color="#23211D" po:Freeze="True"/>
+    <SolidColorBrush x:Key="BgHover"       Color="#302D28" po:Freeze="True"/>
     <!-- Hover circle of a document tab's close button: one step past BgHover, because the chip
          under it is already BgHover (or AccentDim when active). -->
-    <SolidColorBrush x:Key="TabCloseHover" Color="#3A3F4A" po:Freeze="True"/>
-    <SolidColorBrush x:Key="BgControl"     Color="#23272F" po:Freeze="True"/>
-    <SolidColorBrush x:Key="BorderDim"     Color="#20242B" po:Freeze="True"/>
-    <SolidColorBrush x:Key="Accent"        Color="#F2A93B" po:Freeze="True"/>
-    <SolidColorBrush x:Key="AccentText"    Color="#F6C170" po:Freeze="True"/>
-    <SolidColorBrush x:Key="AccentDim"     Color="#36280D" po:Freeze="True"/>
-    <SolidColorBrush x:Key="AccentBorder"  Color="#B07515" po:Freeze="True"/>
-    <SolidColorBrush x:Key="SelectionAccent" Color="#F2A93B" po:Freeze="True"/>
-    <SolidColorBrush x:Key="AccentLogo"    Color="#F2A93B" po:Freeze="True"/>
-    <SolidColorBrush x:Key="TextPrimary"   Color="#E7E9EE" po:Freeze="True"/>
-    <SolidColorBrush x:Key="TextSecondary" Color="#7C818C" po:Freeze="True"/>
-    <SolidColorBrush x:Key="TextDim"       Color="#5B616C" po:Freeze="True"/>
-    <SolidColorBrush x:Key="TextFooter"    Color="#5B616C" po:Freeze="True"/>
-    <SolidColorBrush x:Key="DangerRed"     Color="#EF4444" po:Freeze="True"/>
-    <SolidColorBrush x:Key="BgDragHandle"  Color="#3A3F47" po:Freeze="True"/>
-    <SolidColorBrush x:Key="BgScrollThumb" Color="#5BF2A93B" po:Freeze="True"/>
+    <SolidColorBrush x:Key="TabCloseHover" Color="#3D3933" po:Freeze="True"/>
+    <SolidColorBrush x:Key="BgControl"     Color="#2A2723" po:Freeze="True"/>
+    <SolidColorBrush x:Key="BorderDim"     Color="#36322C" po:Freeze="True"/>
+    <SolidColorBrush x:Key="Accent"        Color="#E3A33B" po:Freeze="True"/>
+    <SolidColorBrush x:Key="AccentText"    Color="#F0C27A" po:Freeze="True"/>
+    <SolidColorBrush x:Key="AccentDim"     Color="#3A2C14" po:Freeze="True"/>
+    <SolidColorBrush x:Key="AccentBorder"  Color="#8F6420" po:Freeze="True"/>
+    <SolidColorBrush x:Key="SelectionAccent" Color="#E3A33B" po:Freeze="True"/>
+    <SolidColorBrush x:Key="AccentLogo"    Color="#E3A33B" po:Freeze="True"/>
+    <SolidColorBrush x:Key="TextPrimary"   Color="#EDE8DF" po:Freeze="True"/>
+    <SolidColorBrush x:Key="TextSecondary" Color="#B8B2A7" po:Freeze="True"/>
+    <SolidColorBrush x:Key="TextDim"       Color="#A49D92" po:Freeze="True"/>
+    <SolidColorBrush x:Key="TextFooter"    Color="#A49D92" po:Freeze="True"/>
+    <SolidColorBrush x:Key="DangerRed"     Color="#F0615A" po:Freeze="True"/>
+    <SolidColorBrush x:Key="BgDragHandle"  Color="#4A453E" po:Freeze="True"/>
+    <SolidColorBrush x:Key="BgScrollThumb" Color="#5BE3A33B" po:Freeze="True"/>
     <SolidColorBrush x:Key="BgOverlay"     Color="#BB000000" po:Freeze="True"/>
 
-    <!-- Ribbon / Clinical redesign tokens -->
-    <SolidColorBrush x:Key="ChromeBg"        Color="#13161C" po:Freeze="True"/>
-    <SolidColorBrush x:Key="ChromeText"      Color="#E8EAEF" po:Freeze="True"/>
-    <SolidColorBrush x:Key="ChromeTextDim"   Color="#8990A0" po:Freeze="True"/>
-    <SolidColorBrush x:Key="ChromeHover"     Color="#2A2E36" po:Freeze="True"/>
-    <SolidColorBrush x:Key="RibbonBg"        Color="#1B1F27" po:Freeze="True"/>
-    <SolidColorBrush x:Key="RibbonBand"      Color="#171A21" po:Freeze="True"/>
-    <SolidColorBrush x:Key="RibbonGroupLabel" Color="#5C6270" po:Freeze="True"/>
-    <SolidColorBrush x:Key="RibbonBtnHover"  Color="#232833" po:Freeze="True"/>
-    <SolidColorBrush x:Key="ZoomTrack"       Color="#2A2E36" po:Freeze="True"/>
+    <!-- Frame chrome tokens (status bar, window caption buttons) -->
+    <SolidColorBrush x:Key="ChromeBg"        Color="#161412" po:Freeze="True"/>
+    <SolidColorBrush x:Key="ChromeText"      Color="#EDE8DF" po:Freeze="True"/>
+    <SolidColorBrush x:Key="ChromeTextDim"   Color="#A8A196" po:Freeze="True"/>
+    <SolidColorBrush x:Key="ChromeHover"     Color="#2D2A25" po:Freeze="True"/>
+
+    <!-- Task Home tokens (see Light.xaml for roles) -->
+    <SolidColorBrush x:Key="RailBg"           Color="#211F1B" po:Freeze="True"/>
+    <SolidColorBrush x:Key="RailItemHover"    Color="#2D2A25" po:Freeze="True"/>
+    <SolidColorBrush x:Key="RailItemActiveBg" Color="#302D28" po:Freeze="True"/>
+    <SolidColorBrush x:Key="CardBg"           Color="#282622" po:Freeze="True"/>
+    <SolidColorBrush x:Key="CanvasBg"         Color="#121110" po:Freeze="True"/>
+    <SolidColorBrush x:Key="LineSoft"         Color="#36322C" po:Freeze="True"/>
+    <SolidColorBrush x:Key="WizardBg"         Color="#23211D" po:Freeze="True"/>
+    <SolidColorBrush x:Key="StepBg"           Color="#282622" po:Freeze="True"/>
+    <SolidColorBrush x:Key="StepActiveBg"     Color="#2D2A25" po:Freeze="True"/>
+    <SolidColorBrush x:Key="StepActiveBorder" Color="#4F4A42" po:Freeze="True"/>
+    <SolidColorBrush x:Key="StepNumberBg"     Color="#36322C" po:Freeze="True"/>
+    <SolidColorBrush x:Key="DocBarBg"         Color="#2A2824" po:Freeze="True"/>
+    <SolidColorBrush x:Key="TextInk"          Color="#EDE8DF" po:Freeze="True"/>
+    <SolidColorBrush x:Key="TextInk2"         Color="#B8B2A7" po:Freeze="True"/>
+    <SolidColorBrush x:Key="TextInk3"         Color="#A49D92" po:Freeze="True"/>
+    <SolidColorBrush x:Key="TextOnAccent"     Color="#1A1815" po:Freeze="True"/>
+    <SolidColorBrush x:Key="LineStrong"       Color="#4F4A42" po:Freeze="True"/>
+    <SolidColorBrush x:Key="RailIconTileBg"   Color="#14FFFFFF" po:Freeze="True"/>
+    <!-- Colour of every Task Home drop shadow (rail item, document bar, quick cards); opacity is set per style. Pure black so it still reads on warm charcoal. -->
+    <Color x:Key="ShadowColor">#000000</Color>
 
     <sys:Double x:Key="GrainOpacity">0.12</sys:Double>
 
-    <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}"                      Color="#36280D" po:Freeze="True"/>
-    <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}"                  Color="#F6C170" po:Freeze="True"/>
-    <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}"     Color="#36280D" po:Freeze="True"/>
-    <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightTextBrushKey}" Color="#F6C170" po:Freeze="True"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}"                      Color="#3A2C14" po:Freeze="True"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}"                  Color="#F0C27A" po:Freeze="True"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}"     Color="#3A2C14" po:Freeze="True"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightTextBrushKey}" Color="#F0C27A" po:Freeze="True"/>
 
 </ResourceDictionary>

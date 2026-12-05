@@ -280,6 +280,25 @@ public sealed class AppDriver : IDisposable
         catch { }
     }
 
+    /// <summary>The window width the settings baseline gives every launch: 1440 px, or the target
+    /// monitor's working-area width less a margin when that is smaller. Task Home puts the rail
+    /// (236), the page sidebar (186) and the task panel (300) beside the canvas, so the old 1000 px
+    /// left the canvas about 280 px wide: the canvas clicks at 45% of an A4 page shown at 100%
+    /// (about 360 px in) would have landed outside the visible page.</summary>
+    public static int BaselineWindowWidth()
+    {
+        int w = 1440;
+        try
+        {
+            var b = ResolveMonitorBounds(TargetMonitor <= 0 ? 1 : TargetMonitor);
+            var screen = b is null ? System.Windows.Forms.Screen.PrimaryScreen
+                                   : System.Windows.Forms.Screen.FromRectangle(b.Value);
+            w = Math.Min(w, screen.WorkingArea.Width - 40);
+        }
+        catch { }
+        return Math.Max(1000, w);
+    }
+
     /// <summary>The window height the settings baseline gives every launch: 1300 px, or the target
     /// monitor's working-area height less a margin when that is smaller.</summary>
     public static int BaselineWindowHeight()
@@ -490,7 +509,8 @@ public sealed class AppDriver : IDisposable
         catch { }
 
         // A WPF ContextMenu renders in its own popup HWND, so its items are NOT descendants of
-        // the main window - the Tools menu items are invisible to a main-window-only search.
+        // the main window - context-menu items (the Open and Save menus, the tab menu) are
+        // invisible to a main-window-only search.
         // Fall back to the other top-level windows this app owns.
         return FindInPopups(automationId);
     }
@@ -534,15 +554,13 @@ public sealed class AppDriver : IDisposable
             //
             //   * Plain Button  → Invoke: raises ButtonBase.Click (the app logs it). Background-safe.
             //   * RadioButton   → SelectionItem.Select: raises Checked, which is what every radio's
-            //                     handler (ModeTab_Checked, Accent*/Lang*/Theme*_Checked) listens to.
+            //                     handler (the rail tasks, the wizard choice cards, Accent*/Lang*/
+            //                     Theme*_Checked) listens to.
             //                     The app now also logs Checked, so this is observable. Background-safe.
             //                     Re-selecting an already-selected radio fires nothing — that is fine;
             //                     the verifier falls back to the selected STATE.
-            //   * ToggleButton  → physical click. The view-mode toggles act on their *Click* handler
-            //                     (ViewSingle_Click …), and TogglePattern.Toggle() raises only
-            //                     Checked/Unchecked, NOT Click — so it would log without switching the
-            //                     view. A physical click is the only thing that runs their handler;
-            //                     it is serialized through the foreground gate and retried once.
+            //   * Task panel rows (layouts, tools, commands) are plain Buttons since Task Home, so
+            //     they take the Invoke path above.
             if (el.Patterns.Invoke.IsSupported)
             {
                 el.Patterns.Invoke.Pattern.Invoke();
@@ -553,12 +571,10 @@ public sealed class AppDriver : IDisposable
             }
             else if (el.Patterns.Toggle.IsSupported)
             {
-                //   * Toggle-only control → TogglePattern.Toggle (background-safe, no foreground race).
-                //     The view-mode radios (ViewSingle/Continuous/TwoPage/GridBtn) expose TogglePattern
-                //     (not SelectionItem/Invoke) and act on their *Checked* handler (ViewContinuous_Checked
-                //     …), which Toggle() raises — so it runs the real handler AND logs the click, unlike a
-                //     physical click which needs the foreground. Only drive Off→On (selecting the mode); a
-                //     control already On is in the desired state and the verifier falls back to that state.
+                //   * Toggle-only control → TogglePattern.Toggle (background-safe, no foreground race),
+                //     e.g. the wizard's "More" toggle and the Settings section headers, which act on
+                //     Checked. Only drive Off→On; a control already On is in the desired state and the
+                //     verifier falls back to that state.
                 if (el.Patterns.Toggle.Pattern.ToggleState.Value == FlaUI.Core.Definitions.ToggleState.Off)
                     el.Patterns.Toggle.Pattern.Toggle();
             }
@@ -626,10 +642,6 @@ public sealed class AppDriver : IDisposable
     {
         switch (surface)
         {
-            case Surface.ViewMode:  Click("ModeViewTab");  break;
-            case Surface.EditMode:  Click("ModeEditTab");  break;
-            case Surface.PagesMode: Click("ModePagesTab"); break;
-            case Surface.SignMode:  Click("ModeSignTab");  break;
             case Surface.SettingsOverlay:
                 // The Settings overlay is opened by the SettingsBtn control, which the
                 // catalog orders immediately before the settings group; it then stays
@@ -644,22 +656,64 @@ public sealed class AppDriver : IDisposable
                 // catalogued radios are reachable.
                 ExpandSettingsSections();
                 break;
-            case Surface.ToolsMenu:
-                // The Tools menu is a ContextMenu that FileMenu_Click opens on the button.
-                // Clicking an item closes it again, so it is reopened before each item rather
-                // than left open across the group.
-                Click("ToolsMenuBtn");
-                System.Threading.Thread.Sleep(300);
+            case Surface.AlwaysVisible:
                 break;
-            case Surface.AlwaysVisible: default: break;
+            case Surface.PageSidebar:
+                // A random SidebarToggleBtn click (monkey) can leave the sidebar collapsed, which
+                // takes its Pages/Outlines tabs out of the tree. Expand it first; a task with a
+                // document on screen is needed too, so leave Home for Read.
+                if (Find("SidebarPagesTab") == null)
+                {
+                    if (Find("HomeView") is { } home && !home.Properties.IsOffscreen.ValueOrDefault)
+                        SelectTask(Surface.Read);
+                    if (Find("SidebarPagesTab") == null) Click("SidebarToggleBtn");
+                }
+                break;
+            default:
+                // A rail task (Surface names match the app's TaskId names). Selecting its rail
+                // RadioButton (SelectionItem, background-safe) runs SetTask, which rebuilds the
+                // task panel with that task's rows.
+                SelectTask(surface);
+                break;
         }
         System.Threading.Thread.Sleep(150);
     }
 
     /// <summary>
+    /// Shows rail task <paramref name="task"/> (its panel, or Home) and, for a wizard task, opens
+    /// the "More" list under the wizard, where the task's command rows live (collapsed by
+    /// default). Waits until the rail reports the task selected.
+    /// </summary>
+    public bool SelectTask(Surface task)
+    {
+        string rail = $"Rail{task}Btn";
+        if (!IsSelected(rail)) Click(rail);
+        bool selected = false;
+        for (int i = 0; i < 15 && !(selected = IsSelected(rail)); i++) System.Threading.Thread.Sleep(100);
+        System.Threading.Thread.Sleep(200); // the panel is rebuilt on the same dispatcher pass; let UIA catch up
+        if (task is Surface.FillSign or Surface.Shrink) ExpandWizardMore();
+        return selected;
+    }
+
+    /// <summary>Opens the wizard's "More" list (WizMoreToggle) when it is present and closed. Idempotent.</summary>
+    public void ExpandWizardMore()
+    {
+        var el = Find("WizMoreToggle");
+        if (el == null) return;
+        try
+        {
+            if (el.Patterns.Toggle.IsSupported &&
+                el.Patterns.Toggle.Pattern.ToggleState.Value != FlaUI.Core.Definitions.ToggleState.On)
+                el.Patterns.Toggle.Pattern.Toggle();
+        }
+        catch { }
+        System.Threading.Thread.Sleep(150);
+    }
+
+    /// <summary>
     /// Return the app to a known base state between suites that share one session:
-    /// close the Settings overlay if open and switch to View mode. A settle lets
-    /// the overlay's collapse propagate to UIA before the next suite reads state.
+    /// close the Settings overlay if open and show the Read task (the task a document opens
+    /// in). A settle lets the overlay's collapse propagate to UIA before the next suite reads state.
     /// </summary>
     public void ResetToBaseState()
     {
@@ -669,8 +723,18 @@ public sealed class AppDriver : IDisposable
             Click("SettingsBtn");
             System.Threading.Thread.Sleep(250);
         }
-        Click("ModeViewTab");
-        System.Threading.Thread.Sleep(200);
+        SelectTask(Surface.Read);
+    }
+
+    /// <summary>Reads one of the app's persisted settings (<c>HKCU\Software\Scalpel\Settings</c>), or null.</summary>
+    public static string? ReadAppSetting(string name)
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Scalpel\Settings");
+            return key?.GetValue(name)?.ToString();
+        }
+        catch { return null; }
     }
 
     /// <summary>
@@ -1372,31 +1436,6 @@ public sealed class AppDriver : IDisposable
         finally { ForegroundGate.Release(); }
     }
 
-    /// <summary>
-    /// Invokes a ribbon/QAT button that has no x:Name, by the start of its tooltip (WPF surfaces a
-    /// ToolTip as the UIA HelpText), among the buttons currently on screen.
-    /// </summary>
-    public bool InvokeByHelpText(string helpTextPrefix)
-    {
-        try
-        {
-            var btn = MainWindow.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
-                .FirstOrDefault(e =>
-                {
-                    try
-                    {
-                        return (e.HelpText ?? "").StartsWith(helpTextPrefix, StringComparison.Ordinal)
-                            && !e.Properties.IsOffscreen.ValueOrDefault;
-                    }
-                    catch { return false; }
-                });
-            if (btn == null || !btn.Patterns.Invoke.IsSupported) return false;
-            btn.Patterns.Invoke.Pattern.Invoke();
-            return true;
-        }
-        catch { return false; }
-    }
-
     /// <summary>Selects (only) the page thumbnail at <paramref name="index"/> in the PageList sidebar.</summary>
     public bool SelectPage(int index)
     {
@@ -1600,7 +1639,10 @@ public sealed class AppDriver : IDisposable
                     string what = DescribeDialog(d);
                     if (IsSavePrompt(what))
                     {
-                        var no = d.FindFirstDescendant(cf => cf.ByName("No"))?.AsButton();
+                        // By id first: the label is localized when a suite left the app in another
+                        // language (the monkey suite switches languages).
+                        var no = (d.FindFirstDescendant(cf => cf.ByAutomationId("DlgBtnNo"))
+                                  ?? d.FindFirstDescendant(cf => cf.ByName("No")))?.AsButton();
                         if (no != null && no.Patterns.Invoke.IsSupported)
                         {
                             no.Patterns.Invoke.Pattern.Invoke();

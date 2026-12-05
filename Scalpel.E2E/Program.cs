@@ -48,11 +48,11 @@ internal static class Program
         bool all = suite == "all";
         var requested = suite.Split(',')
             .Select(s => s.Trim()).Where(s => s.Length > 0).ToArray();
-        var selected = new[] { "singles", "journeys", "pairwise", "monkey", "fonts", "save", "tabs", "fixes" }
+        var selected = new[] { "singles", "journeys", "pairwise", "monkey", "fonts", "save", "tabs", "fixes", "taskhome" }
             .Where(s => all || requested.Contains(s)).ToList();
         if (selected.Count == 0)
         {
-            Console.Error.WriteLine($"Unknown --suite '{suite}'. Use singles|journeys|pairwise|monkey|fonts|save|tabs|fixes|all, or a comma-separated subset.");
+            Console.Error.WriteLine($"Unknown --suite '{suite}'. Use singles|journeys|pairwise|monkey|fonts|save|tabs|fixes|taskhome|all, or a comma-separated subset.");
             return 2;
         }
 
@@ -117,6 +117,7 @@ internal static class Program
                 case "save":     SaveVerifySuite.Run(driver, report, cleanCorpus); break;
                 case "tabs":     TabsSuite.Run(driver, report, cleanCorpus, largePath); break;
                 case "fixes":    FixesSuite.Run(driver, report, cleanCorpus); break;
+                case "taskhome": TaskHomeSuite.Run(driver, report, cleanCorpus); break;
             }
         }
         // Close the last instance now rather than in Dispose, so its close is reported too.

@@ -164,6 +164,7 @@ namespace Scalpel
                     if (kv.Key >= 0 && kv.Key < _doc.PageCount && kv.Value.w > 0 && kv.Value.h > 0)
                         _renderDims[kv.Key] = kv.Value;
             InvalidateBlankCache();
+            InvalidateFormFields(_s);
             ClearSelection();
             MarkDirty();
             var doc = _doc;

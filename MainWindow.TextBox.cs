@@ -125,6 +125,14 @@ namespace Scalpel
                     ? FlowDirection.RightToLeft
                     : FlowDirection.LeftToRight;
             };
+            // One-shot prefill armed by the Fill and sign wizard's "Place today's date".
+            if (_pendingTextPrefill is { } prefill)
+            {
+                _pendingTextPrefill = null;
+                tb.Text = prefill;
+                tb.CaretIndex = prefill.Length;
+                _dateTextBox = tb;
+            }
             tb.KeyDown += TextBox_KeyDown;
             // Defer focus until the TextBox is actually rendered
             tb.Loaded += (s, e) =>
@@ -171,8 +179,7 @@ namespace Scalpel
                 {
                     // Keep the edit box open if focus moved into the size/color bar so the
                     // user can restyle (the Size ComboBox takes focus; color swatches do not).
-                    if (_textSettingsBar is not null && Keyboard.FocusedElement is DependencyObject fe
-                        && IsDescendantOf(fe, _textSettingsBar))
+                    if (Keyboard.FocusedElement is DependencyObject fe && IsInToolOptions(fe))
                         return;
                     CommitActiveTextBox();
                 }),
@@ -192,6 +199,8 @@ namespace Scalpel
             var tb = _activeTextBox;
             _activeTextBox = null;
             _reeditOriginal = null;   // committing replaces any annotation being re-edited
+            bool wasDate = ReferenceEquals(tb, _dateTextBox);
+            if (wasDate) _dateTextBox = null;
 
             string content = tb.Text.Trim();
             int pageIdx = tb.Tag is int idx ? idx : PageList.SelectedIndex;
@@ -216,6 +225,7 @@ namespace Scalpel
                 ta.SetColor(tb.Foreground is SolidColorBrush scb ? scb.Color : Colors.Black);
                 AddAnnotation(ta);
                 RenderTextAnnotation(ta);
+                if (wasDate) OnFillSignDatePlaced();
             }
             if (_currentTool != EditTool.Text) HideTextSettings();
         }

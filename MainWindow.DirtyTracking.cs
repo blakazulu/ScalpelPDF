@@ -32,12 +32,15 @@ namespace Scalpel
             _isDirty = dirty;
             if (_saveAsBtnRef != null)
             {
-                _saveAsBtnRef.Foreground = dirty
-                    ? new SolidColorBrush(Color.FromRgb(0xff, 0xa5, 0x00)) // orange = unsaved
-                    : (SolidColorBrush)FindResource("Accent");
+                if (dirty)
+                    _saveAsBtnRef.Foreground = new SolidColorBrush(Color.FromRgb(0xff, 0xa5, 0x00)); // orange = unsaved
+                else
+                    _saveAsBtnRef.SetResourceReference(Control.ForegroundProperty, "AccentText");
             }
             // The active tab's unsaved marker follows the document live.
             if (changed) RefreshTabStrip();
+            // The Make it smaller estimate follows the document's working file.
+            OnShrinkDocumentMaybeChanged();
         }
 
         // ============================================================
@@ -86,6 +89,7 @@ namespace Scalpel
             if (_sidebarShowingOutlines) SwitchSidebarToPagesTab();
             MarkDirty(false);
             RefreshTabStrip();
+            RefreshTaskView();   // Home view, and the "Open a PDF first" card for a task that needs a document
             SetStatus("Ready");
         }
 

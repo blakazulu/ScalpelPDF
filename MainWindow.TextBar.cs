@@ -42,30 +42,35 @@ namespace Scalpel
             _activeTextBox.FontSize = fontCanvas;
         }
 
+        // The Text tool's options (size + colour) are part of the tool options card in the task
+        // panel (MainWindow.DrawBar.cs BuildToolOptionsCard); these only say they are shown.
         private void ShowTextSettings()
         {
-            HideTextSettings();
+            _toolOptionsKind = EditTool.Text;
+            RefreshToolOptions();
+        }
 
-            var panel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 4, 8, 4) };
-
-            // Font size label
-            var sizeLbl = new TextBlock
+        private void HideTextSettings()
+        {
+            if (_toolOptionsKind == EditTool.Text)
             {
-                Text = "Size:",
-                FontFamily = (FontFamily)FindResource("FontUI"), FontSize = 11,
-                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0)
-            };
-            sizeLbl.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
-            panel.Children.Add(sizeLbl);
+                _toolOptionsKind = null;
+                RefreshToolOptions();
+            }
+        }
 
-            // Font size dropdown
+        /// <summary>The editable font-size box of the Text tool's options.</summary>
+        private ComboBox BuildTextSizeBox()
+        {
             var sizeBox = new ComboBox
             {
-                Width = 64, Height = 24,
+                Width = 84, Height = 28,
+                HorizontalAlignment = HorizontalAlignment.Left,
                 Style = (Style)FindResource("DarkComboBox"),
                 IsEditable = true,
                 VerticalContentAlignment = VerticalAlignment.Center,
             };
+            System.Windows.Automation.AutomationProperties.SetAutomationId(sizeBox, "TextSizeBox");
             foreach (var size in TextFontSizes)
                 sizeBox.Items.Add(size.ToString("0"));
             sizeBox.Text = _textFontSize.ToString("0");
@@ -77,89 +82,24 @@ namespace Scalpel
                     ApplyTextStyleToActiveBox();
                 }
             };
-            sizeBox.LostFocus += (_, _) =>
+            void ApplyTyped()
             {
                 if (double.TryParse(sizeBox.Text, out double v) && v > 0)
                 {
                     _textFontSize = v;
                     ApplyTextStyleToActiveBox();
                 }
-            };
-            panel.Children.Add(sizeBox);
-
-            // Separator
-            var sep = new Rectangle { Width = 1, Margin = new Thickness(8, 2, 8, 2) };
-            sep.SetResourceReference(Rectangle.FillProperty, "BorderDim");
-            panel.Children.Add(sep);
-
-            // Color label
-            var colorLbl = new TextBlock
-            {
-                Text = "Color:",
-                FontFamily = (FontFamily)FindResource("FontUI"), FontSize = 11,
-                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0)
-            };
-            colorLbl.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
-            panel.Children.Add(colorLbl);
-
-            // Color swatches (reuse same palette as draw tool)
-            foreach (var color in SwatchColors)
-            {
-                var c = color;
-                bool isActive = c.R == _textColor.R && c.G == _textColor.G && c.B == _textColor.B;
-                var swatch = new Border
-                {
-                    Width = 18, Height = 18,
-                    Background = new SolidColorBrush(c),
-                    BorderThickness = new Thickness(isActive ? 2 : 1),
-                    CornerRadius = new CornerRadius(3),
-                    Margin = new Thickness(1),
-                    Cursor = Cursors.Hand
-                };
-                if (isActive)
-                    swatch.SetResourceReference(Border.BorderBrushProperty, "Accent");
-                else
-                    swatch.SetResourceReference(Border.BorderBrushProperty, "BorderDim");
-                swatch.MouseLeftButtonDown += (_, _) => { _textColor = c; ApplyTextStyleToActiveBox(); ShowTextSettings(); };
-                panel.Children.Add(swatch);
             }
-
-            // Custom-color picker affordance ("+"): opens the RGB/eyedropper dialog.
-            panel.Children.Add(MakeCustomColorButton(_textColor, picked =>
+            sizeBox.LostFocus += (_, _) => ApplyTyped();
+            // Enter applies the typed size and stops there. Unhandled, it would reach the task
+            // panel's default button (the wizard's Next or Save) when this box sits in the panel.
+            sizeBox.KeyDown += (_, e) =>
             {
-                _textColor = Color.FromRgb(picked.R, picked.G, picked.B);
-                ApplyTextStyleToActiveBox();
-                ShowTextSettings();
-            }));
-
-            _textSettingsBar = new Border
-            {
-                BorderThickness = new Thickness(0, 0, 0, 1),
-                HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Top,
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(4),
-                Child = panel,
-                Margin = new Thickness(0, 0, 8, 0)
+                if (e.Key is not (Key.Enter or Key.Return)) return;
+                ApplyTyped();
+                e.Handled = true;
             };
-            _textSettingsBar.SetResourceReference(Border.BackgroundProperty,  "BgPanel");
-            _textSettingsBar.SetResourceReference(Border.BorderBrushProperty, "BorderDim");
-
-            var previewArea = PagePreviewPanel.Parent as Grid;
-            if (previewArea is not null)
-            {
-                Panel.SetZIndex(_textSettingsBar, 100);
-                previewArea.Children.Add(_textSettingsBar);
-            }
-        }
-
-        private void HideTextSettings()
-        {
-            if (_textSettingsBar is not null)
-            {
-                (PagePreviewPanel.Parent as Grid)?.Children.Remove(_textSettingsBar);
-                _textSettingsBar = null;
-            }
+            return sizeBox;
         }
 
     }

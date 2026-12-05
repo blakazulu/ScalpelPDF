@@ -197,7 +197,7 @@ namespace Scalpel
             var current = element;
             while (current != null)
             {
-                if (current is FrameworkElement fe && fe.Tag as string == FormOverlayTag)
+                if (current is FrameworkElement fe && IsFormOverlayTag(fe.Tag))
                     return true;
                 current = VisualTreeHelper.GetParent(current);
             }

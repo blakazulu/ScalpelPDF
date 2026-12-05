@@ -38,8 +38,8 @@ namespace Scalpel
             PageList.Visibility = Visibility.Visible;
             OutlineScrollViewer.Visibility = Visibility.Collapsed;
             PageControlsRow.Visibility = Visibility.Visible;
-            SidebarPagesTab.Foreground = (Brush)FindResource("Accent");
-            SidebarOutlinesTab.Foreground = (Brush)FindResource("TextSecondary");
+            SidebarPagesTab.SetResourceReference(Control.ForegroundProperty, "AccentText");
+            SidebarOutlinesTab.SetResourceReference(Control.ForegroundProperty, "TextSecondary");
             // Save current outlines width before snapping back to pages.
             if (!_sidebarCollapsed && _sidebarCol.ActualWidth > 0)
                 _savedOutlinesWidth = Math.Min(_sidebarCol.ActualWidth, SidebarMaxOutlines);
@@ -65,8 +65,8 @@ namespace Scalpel
             PageList.Visibility = Visibility.Collapsed;
             OutlineScrollViewer.Visibility = Visibility.Visible;
             PageControlsRow.Visibility = Visibility.Collapsed;
-            SidebarPagesTab.Foreground = (Brush)FindResource("TextSecondary");
-            SidebarOutlinesTab.Foreground = (Brush)FindResource("Accent");
+            SidebarPagesTab.SetResourceReference(Control.ForegroundProperty, "TextSecondary");
+            SidebarOutlinesTab.SetResourceReference(Control.ForegroundProperty, "AccentText");
             SidebarSplitter.IsEnabled = true;
             _sidebarCol.MaxWidth = SidebarMaxOutlines;
             if (!_sidebarCollapsed)

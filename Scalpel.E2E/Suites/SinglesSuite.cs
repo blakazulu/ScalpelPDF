@@ -11,21 +11,22 @@ public static class SinglesSuite
     // "untested control" coverage gap rather than reported as a miss.
     //
     // The second group opens content that is incompatible with the flat,
-    // single-pass singles scan: ModeAboutTab/ModeWhatsNewTab raise *in-window*
-    // overlays (DismissModals, which only closes separate top-level windows,
-    // cannot dismiss them, so they would cover every control clicked after
-    // them). Those two are instead exercised with explicit open→dismiss pairs
-    // in JourneysSuite (Journey 5). ToolsMenuBtn used to be excluded here for
-    // the same reason, but the catalog now drives the Tools menu directly:
-    // Surface.ToolsMenu reopens it before each item and AppDriver looks into
-    // popup windows, so the button and all its items are genuinely exercised. The three Settings section-header toggles collapse the very
-    // theme/accent/language groups whose radios the harness needs visible, so
-    // they stay excluded entirely — same rationale as LogEnabledCheck/
-    // ClearLogsBtn sabotaging the harness's own observability.
+    // single-pass singles scan: the rail footer's ModeAboutTab / ModeWhatsNewTab /
+    // RailShortcutsBtn raise *in-window* overlays (DismissModals, which only closes
+    // separate top-level windows, cannot dismiss them, so they would cover every
+    // control clicked after them). They are exercised with explicit open/close
+    // pairs in JourneysSuite instead. RailCollapseBtn and PanelCollapseBtn change
+    // the layout every later control is clicked in (a collapsed task panel takes
+    // every command row out of the tree); TaskHomeSuite toggles each one and back.
+    // The three Settings section-header toggles collapse the very theme/accent/
+    // language groups whose radios the harness needs visible, so they stay
+    // excluded entirely - same rationale as LogEnabledCheck/ClearLogsBtn
+    // sabotaging the harness's own observability.
     private static readonly HashSet<string> ExcludedFromCoverage =
         ["Close", "Minimize", "Maximize", "Restore", "SystemMenuBar", "InstallBtn",
          "LogEnabledCheck", "ClearLogsBtn", "OpenMenuBtn",
-         "ModeAboutTab", "ModeWhatsNewTab",
+         "ModeAboutTab", "ModeWhatsNewTab", "RailShortcutsBtn",
+         "RailCollapseBtn", "PanelCollapseBtn",
          "ThemeHeaderToggle", "AccentHeaderToggle", "LangHeaderToggle",
          // The document-tab-strip "all tabs" chevron (MainWindow.Tabs.cs) only enters the UIA tree
          // once 7+ tabs are open - a state the flat, single-document singles scan never reaches.
@@ -36,7 +37,7 @@ public static class SinglesSuite
     /// True for a control that belongs to a native Windows dialog rather than to Scalpel.
     /// <para>A file dialog is an OWNED window, so while one is up its controls appear as
     /// descendants of the main window and the coverage cross-check would report each as an
-    /// un-exercised Scalpel control. The Tools menu opens several such dialogs. Modals are
+    /// un-exercised Scalpel control. Many task commands open such dialogs. Modals are
     /// dismissed before the cross-check; this is the belt-and-braces filter for one that is still
     /// closing, and it only ever matches ids no Scalpel control uses.</para>
     /// </summary>
@@ -62,7 +63,7 @@ public static class SinglesSuite
         foreach (var spec in Catalog.All)
             report.Results.Add(runner.RunControl("singles", spec));
 
-        // The Tools items open modals (tool forms, confirms, OS file dialogs). Make sure none is
+        // The task commands open modals (tool forms, confirms, OS file dialogs). Make sure none is
         // still up before the coverage cross-check: an open file dialog puts its own chrome
         // (UpButton, DropDown, SearchBoxSearchButton, GUID-named parts) into the automation tree,
         // and every one of those would be reported as an un-exercised Scalpel control.

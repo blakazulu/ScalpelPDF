@@ -64,8 +64,8 @@ public static class FixesSuite
         bool p1 = driver.SelectPage(0);
         System.Threading.Thread.Sleep(500);
 
-        driver.EnsureSurface(Surface.PagesMode);
-        bool del = driver.InvokeByHelpText("Delete Selected Pages");
+        driver.EnsureSurface(Surface.Organize);
+        bool del = driver.Click("Cmd_Delete");
         bool yes = del && driver.AnswerDialog("Yes");
         System.Threading.Thread.Sleep(1800);
         int listCount = driver.PageListCount();
@@ -100,8 +100,8 @@ public static class FixesSuite
         System.Threading.Thread.Sleep(1200);
         PlaceTextAnnotation(driver, "FIXMERGEMK");
 
-        driver.EnsureSurface(Surface.PagesMode);
-        bool merge = driver.InvokeByHelpText("Merge PDFs");
+        driver.EnsureSurface(Surface.Organize);
+        bool merge = driver.Click("Cmd_Merge");
         bool picked = merge && driver.DriveOpenDialog(other);
         System.Threading.Thread.Sleep(2000);
         int listCount = driver.PageListCount();
@@ -134,7 +134,7 @@ public static class FixesSuite
         System.Threading.Thread.Sleep(1500);
         bool loaded = HasPages(driver);
 
-        // Save (QAT Save button = in-place save, same handler as Ctrl+S).
+        // Save (the document bar's Save button = in-place save, same handler as Ctrl+S).
         bool saveClicked = driver.Click("SaveAsBtn");
         bool savePrompt = WaitForPasswordPrompt(driver, out string saveText);
         bool saveCancelled = savePrompt && driver.AnswerDialog("Cancel");
@@ -148,8 +148,8 @@ public static class FixesSuite
             saveCancelled && unchanged && noDialogAfterSave,
             $"Cancel answered={saveCancelled}, original unchanged={unchanged}, no dialog left={noDialogAfterSave}"));
 
-        // Print (QAT button, no x:Name: found by its tooltip).
-        bool printClicked = driver.InvokeByHelpText("Print (Ctrl+P)");
+        // Print (the document bar's Print button).
+        bool printClicked = driver.Click("PrintBtn");
         bool printPrompt = WaitForPasswordPrompt(driver, out string printText);
         bool printCancelled = printPrompt && driver.AnswerDialog("Cancel");
         System.Threading.Thread.Sleep(1500);
@@ -241,7 +241,7 @@ public static class FixesSuite
         // line with the Select tool; the inline edit box shows the line as Scalpel reads it back.
         driver.Relaunch(src);
         System.Threading.Thread.Sleep(1500);
-        driver.EnsureSurface(Surface.EditMode);
+        driver.EnsureSurface(Surface.MarkUp);
         driver.Click("ToolSelectBtn");
         System.Threading.Thread.Sleep(300);
         string? box = null;
@@ -420,10 +420,10 @@ public static class FixesSuite
         }
     }
 
-    /// <summary>Edit mode, Text tool, place a box on the canvas, set its text, commit.</summary>
+    /// <summary>Mark up task, Text tool, place a box on the canvas, set its text, commit.</summary>
     private static void PlaceTextAnnotation(AppDriver driver, string text)
     {
-        driver.EnsureSurface(Surface.EditMode);
+        driver.EnsureSurface(Surface.MarkUp);
         System.Threading.Thread.Sleep(200);
         driver.Click("ToolTextBtn");
         System.Threading.Thread.Sleep(200);

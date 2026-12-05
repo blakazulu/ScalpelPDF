@@ -1,16 +1,16 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:po="http://schemas.microsoft.com/winfx/2006/xaml/presentation/options">
-    <!-- Light base, Cyan accent -->
-    <SolidColorBrush x:Key="Accent"        Color="#22D3EE" po:Freeze="True"/>
-    <SolidColorBrush x:Key="AccentText"    Color="#0E7490" po:Freeze="True"/>
-    <SolidColorBrush x:Key="AccentDim"     Color="#D2F1F7" po:Freeze="True"/>
-    <SolidColorBrush x:Key="AccentBorder"  Color="#86D2E0" po:Freeze="True"/>
-    <SolidColorBrush x:Key="SelectionAccent" Color="#0891B2" po:Freeze="True"/>
-    <SolidColorBrush x:Key="AccentLogo"    Color="#0E7490" po:Freeze="True"/>
-    <SolidColorBrush x:Key="BgScrollThumb" Color="#660E7490" po:Freeze="True"/>
-    <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}"                      Color="#D2F1F7" po:Freeze="True"/>
-    <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}"                  Color="#0E7490" po:Freeze="True"/>
-    <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}"     Color="#D2F1F7" po:Freeze="True"/>
-    <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightTextBrushKey}" Color="#0E7490" po:Freeze="True"/>
+    <!-- Light base, Cyan accent - deep teal tuned for the warm neutrals. -->
+    <SolidColorBrush x:Key="Accent"        Color="#1C7A8C" po:Freeze="True"/>
+    <SolidColorBrush x:Key="AccentText"    Color="#155E6C" po:Freeze="True"/>
+    <SolidColorBrush x:Key="AccentDim"     Color="#DFF0F2" po:Freeze="True"/>
+    <SolidColorBrush x:Key="AccentBorder"  Color="#8FC6CF" po:Freeze="True"/>
+    <SolidColorBrush x:Key="SelectionAccent" Color="#1F8FA4" po:Freeze="True"/>
+    <SolidColorBrush x:Key="AccentLogo"    Color="#1C7A8C" po:Freeze="True"/>
+    <SolidColorBrush x:Key="BgScrollThumb" Color="#661C7A8C" po:Freeze="True"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}"                      Color="#DFF0F2" po:Freeze="True"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}"                  Color="#155E6C" po:Freeze="True"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}"     Color="#DFF0F2" po:Freeze="True"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightTextBrushKey}" Color="#155E6C" po:Freeze="True"/>
 </ResourceDictionary>

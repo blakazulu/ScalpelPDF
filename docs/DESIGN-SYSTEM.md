@@ -51,7 +51,7 @@ Top to bottom, the main window (`MainWindow.xaml`, a 5-row `Grid`):
 The toolbar is task-organized by an `enum AppMode { View, Edit, Pages, Sign }` (in `MainWindow.xaml.cs`).
 
 - `SetMode(AppMode)` shows exactly one `ModePanel{View,Edit,Pages,Sign}` and sets the four tab `IsChecked` states, guarded by `_suppressModeEvents` to avoid re-entrancy.
-- The tabs are **grouped `RadioButton`s** (`GroupName="AppModeTabs"`, styled via `StudioModeTab`) so clicking the active tab can't deselect it.
+- The tabs were **grouped `RadioButton`s** (`GroupName="AppModeTabs"`) so clicking the active tab could not deselect it. (Superseded by the Task Home rail; the `StudioModeTab` style was removed.)
 - Default mode on launch is **View**.
 
 | Mode | Tools (in `ModePanel…`) |
@@ -143,8 +143,8 @@ The accent overlay defines the 11-key accent token set: `Accent`, `AccentText`, 
 
 ## 6. Iconography
 
-- **`FontIcon`** = bundled **Tabler Icons** (`#tabler-icons`), fallback `Segoe MDL2 Assets`. The shipped TTF is a **subset** (`Resources/Fonts/tabler-icons.ttf`, ~12 KB, 39 glyphs) so the single-file EXE stays ~6 MB.
-- Glyphs are referenced by name through the **`Ico_*` map** in `_Shared.xaml` (41 keys), e.g. `Content="{StaticResource Ico_Save}"` in XAML or `(string)FindResource("Ico_Save")` in code-behind — never raw codepoints in markup.
+- **`FontIcon`** = bundled **Tabler Icons** (`#tabler-icons`), fallback `Segoe MDL2 Assets`. The shipped TTF is a **subset** (`Resources/Fonts/tabler-icons.ttf`, ~20 KB, 74 glyphs) so the single-file EXE stays ~6 MB.
+- Glyphs are referenced by name through the **`Ico_*` map** in `_Shared.xaml` (78 keys over 72 distinct glyphs), e.g. `Content="{StaticResource Ico_Save}"` in XAML or `(string)FindResource("Ico_Save")` in code-behind, never raw codepoints in markup.
 - Icon sizes: 18px in toolbar/tabs, ~19px icon-only, 15–16px in menus.
 
 Available keys include: `Ico_New/Open/Close/Save/Flatten/Print`, `Ico_Merge/Extract/InsertPage/Delete/MoveUp/MoveDown/Rotate`, `Ico_Select/Text/Highlight/Draw/Image/Crop/Signature/FillForm`, `Ico_Undo/Clear`, `Ico_ZoomIn/ZoomOut`, `Ico_Search/Settings/Shortcuts`, `Ico_View/Single/Continuous/TwoPage/Grid/Fit`, `Ico_Chevron/ChevronLeft/ChevronRight`, `Ico_Min/Max/X/WinClose`.
@@ -160,18 +160,16 @@ Reusable styles, all token-driven. Use these instead of inlining brushes/templat
 | `StudioToolButton` | `Button` | Standard toolbar action (icon + Geist label) — `BgControl` rest, `BgHover` hover |
 | `StudioPrimaryButton` | `Button` | Primary action (Save) — `AccentDim` fill + `AccentBorder`, `AccentText` |
 | `StudioDangerButton` | `Button` | Destructive action (Clear, Delete) — `DangerRed` foreground |
-| `StudioModeTab` | `ToggleButton` (applied to grouped `RadioButton`s) | Mode tabs — checked = `AccentDim`/`AccentBorder`/`AccentText` + 2px amber **underline** (the signature element) |
 | `StudioIconButton` | `Button` | Icon-only (Search, Settings, chrome, overlay close) — transparent → `BgHover`; needs a `ToolTip` |
-| `StudioToolToggle` | `ToggleButton` | Toggle-state tool (View-mode buttons) — checked = `AccentDim`/`AccentBorder`/`AccentText` |
-| `StudioPill` | `Border` | Zoom value box / small value chips — radius 7 |
-| `StudioSwatch` | `ToggleButton` | 16×16 color swatch — `Accent` 2px border when checked |
 | `StudioOverlayCard` | `Border` | Overlay / dialog surface — `BgModal` + `BorderDim` + radius 12 + soft shadow |
 | *(implicit)* `ScrollBar` | — | Thin track; thumb `BgScrollThumb` → `Accent` on hover |
 | *(implicit)* `ContextMenu` / `MenuItem` / `Separator` | — | Themed menus (`BgPanel`/`BorderDim`/`FontUI`) |
 
+The mode-tab, toggle, pill and swatch styles (`StudioModeTab`, `StudioModeTabButton`, `StudioToolToggle`, `StudioPill`, `StudioSwatch`) and the ribbon styles were removed with the ribbon (ruling R18); the Task Home styles are listed in `docs/system-design.md`.
+
 The zoom `ComboBox` (`DarkComboBox`/`DarkComboToggle`/`DarkComboItem`) and the title-bar `ChromeButton`/`ChromeCloseButton` remain styled in `MainWindow.xaml` (they're window-specific), retargeted to the same tokens + `FontUI`/`FontIcon`.
 
-**Signature element:** the active mode tab's 2px amber underline (in `StudioModeTab`) + the large soft page shadow (`0 18px 50px rgba(0,0,0,.7)` on dark). Keep everything else quiet.
+**Signature element:** (Studio era) the active mode tab's 2px amber underline + the large soft page shadow (`0 18px 50px rgba(0,0,0,.7)` on dark). Keep everything else quiet.
 
 The contextual settings bars (Text/Highlight/Draw/Crop), the Search bar, the Signature/Password windows, the Print Preview window, and `KillerDialog` are built in **code-behind** (`MainWindow.xaml.cs`, `PrintPreviewWindow.cs`); they pull the same resources via `Application.Current.FindResource(...)` / `SetResourceReference(...)`.
 
@@ -183,7 +181,7 @@ The contextual settings bars (Text/Highlight/Draw/Crop), the Search bar, the Sig
 - `Themes/Dark.xaml`, `Themes/Light.xaml`, `Themes/HighContrast.xaml` — three base theme token dicts (identical full key sets including Amber accent as default).
 - `Themes/Accents/{Dark,Light}_{Red,Green,Cyan}.xaml` — six accent overlay dicts (identical 11-key accent token sets). Applied on top of the base theme for Dark/Light + non-Amber accents; Amber and High Contrast use no overlay.
 - `Themes/_Shared.xaml` — the design system (non-color).
-- `Strings/*.xaml` — six locale string dicts (identical key sets; accent labels use keys `Str_Accent`, `Str_Accent_{Amber,Red,Green,Cyan}`).
+- `Strings/*.xaml` - nine locale string dicts (identical key sets; accent labels use keys `Str_Accent`, `Str_Accent_{Amber,Red,Green,Cyan}`).
 - `Resources/Fonts/Geist-{Regular,Medium,SemiBold}.ttf`, `tabler-icons.ttf` — bundled as `Resource` build items in `Scalpel.csproj`.
 - `Services/ThemeManager.cs` (in-place per-key base+overlay update, `CurrentTheme`/`CurrentAccent`, `ApplyTheme`/`ApplyAccent`, DWM title bar) · `Services/ThemeMigration.cs` (migrates legacy Blood/Greed/Cyanotic persisted values to two-axis equivalents on first launch) · `Services/LocaleManager.cs` (wholesale strings swap).
 
@@ -195,10 +193,10 @@ The contextual settings bars (Text/Highlight/Draw/Crop), the Search bar, the Sig
 
 **Add an accent:** create `Themes/Accents/Dark_<Name>.xaml` and `Themes/Accents/Light_<Name>.xaml` defining the **11-key accent token set** (copy an existing overlay, retune colors); add an `Accent` enum entry + overlay `pack://` cases in `ThemeManager` + `ApplyAccent` switch branch; add an `AccentAmberRadio`-style radio to the Settings overlay + handler + sync. Verify all 6 overlay files share an identical 11-key set. Accent radios must be disabled when High Contrast is active.
 
-**Add a tool / mode action:** add the `Button` (or `ToggleButton`) to the right `ModePanel…` in `MainWindow.xaml` using `StudioToolButton`/`StudioToolToggle`, an `Ico_*` icon, and a `Str_Lbl_*` label; wire its existing or new `_Click` handler. If it's an Edit tool, route through `SetTool`.
+**Add a tool / mode action:** add the `Button` (or `ToggleButton`) to the right `ModePanel…` in `MainWindow.xaml` using `StudioToolButton`, an `Ico_*` icon, and a label string; (Task Home: add a `CommandEntry` to `TaskCatalog` instead, see `docs/system-design.md`) wire its existing or new `_Click` handler. If it's an Edit tool, route through `SetTool`.
 
 **Add an icon:** if the glyph isn't in the subset, re-subset the font (`python -m fontTools.subset Resources/Fonts/tabler-icons.ttf --unicodes=<existing+new> --drop-tables+=GSUB,GPOS,GDEF --output-file=…`) and add an `Ico_<Name>` entry to `_Shared.xaml`. Reference by key only.
 
-**Add a string:** add the key to **all six** `Strings/*.xaml` (a key missing from any locale blanks that label in that language). Reuse `Str_Lbl_*` for labels and `Str_TT_*` for tooltips. See `Strings/TRANSLATING.md`.
+**Add a string:** add the key to **all nine** `Strings/*.xaml` (a key missing from any locale blanks that label in that language). Reuse an existing key where the text is the same. See `Strings/TRANSLATING.md`.
 
 **Add a control:** prefer an existing `Studio*` style. If you need a new one, put it in `_Shared.xaml`, drive all colors from `DynamicResource` tokens, fonts from `FontUI`/`FontIcon`, sizes from `Fs*`.

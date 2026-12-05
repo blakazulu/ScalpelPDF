@@ -66,6 +66,12 @@ namespace Scalpel
             public bool FormAppearanceFailed;
 
             public bool IsDirty;
+
+            /// <summary>Counts the Save / Save As writes of the user's file that completed (the file is
+            /// whole on disk). Callers that start a save compare it before and after to know it really
+            /// wrote, rather than guessing from file times (the Fill and sign wizard's Save).</summary>
+            public int SavesWritten;
+
             public readonly Dictionary<int, List<PageAnnotation>> Annotations = [];
             public readonly Dictionary<int, (int w, int h)> RenderDims = [];
 
@@ -78,6 +84,16 @@ namespace Scalpel
             public readonly Dictionary<int, string> FormText = [];
             public readonly Dictionary<int, bool> FormCheck = [];
             public readonly Dictionary<string, string> FormRadio = [];
+
+            /// <summary>The fillable widgets (FormFieldLocator) of <see cref="FormFieldsDoc"/> at
+            /// <see cref="FormFieldsPageCount"/> pages, cached so the Fill and sign wizard does not
+            /// parse the document on every entry, tab switch and render (LocateFormFields in
+            /// MainWindow.Forms.cs). A reopened document is a new object, so a reload, a page
+            /// operation or a save that reopens misses the cache by itself; SaveTempAndReload and
+            /// ResetSessionContent also clear it.</summary>
+            public IReadOnlyList<Scalpel.Services.FormFieldRef>? FormFields;
+            public PdfDocument? FormFieldsDoc;
+            public int FormFieldsPageCount;
 
             // Undo stack — each entry is either an annotation removal or a full document snapshot.
             // Redo needs the annotation object itself: an Annotation undo only records "remove the
@@ -103,6 +119,12 @@ namespace Scalpel
             public double ScrollH = 0, ScrollV = 0;
             public string? SearchQuery = null;
             public DateTime LastActivated = DateTime.UtcNow;
+
+            // Task Home (MainWindow.TaskRail.cs): the task shown for this document and each task's
+            // half-finished wizard, kept per tab and restored on a tab switch (not persisted).
+            public readonly Scalpel.Services.Wizards.WizardSessionState Wizards = new();
+            /// <summary>The last task other than Home: what a tab switch, or leaving Home, shows.</summary>
+            public Scalpel.Services.Wizards.TaskId LastDocumentTask = Scalpel.Services.Wizards.TaskId.Read;
 
             // Sidebar thumbnails. Kept per session so returning to a tab shows its own pages at
             // once, and so a reload never seeds the list with another document's images.

@@ -316,8 +316,7 @@ namespace Scalpel
                      (e.Key == Key.V || e.Key == Key.T || e.Key == Key.H || e.Key == Key.D
                       || e.Key == Key.L || e.Key == Key.I || e.Key == Key.C || e.Key == Key.G))
             {
-                SetMode(AppMode.Edit);
-                SetTool(e.Key switch
+                var tool = e.Key switch
                 {
                     Key.V => EditTool.Select,
                     Key.T => EditTool.Text,
@@ -327,15 +326,19 @@ namespace Scalpel
                     Key.C => EditTool.Crop,
                     Key.G => EditTool.Signature,
                     _     => EditTool.Image,   // Key.I
-                });
+                };
+                // Then show the task whose panel lists the tool (Mark up; Crop is under Organize,
+                // Signature under Fill and sign), but only when the tool was actually armed: a tool the
+                // document's owner permissions refuse leaves the task alone.
+                SetTool(tool);
+                if (_currentTool == tool) SetTask(TaskForTool(tool));
                 e.Handled = true;
             }
             // Digits mirror the toolbar left to right, matching the convention upstream settled on.
             else if (Keyboard.Modifiers == ModifierKeys.None &&
                      e.Key is Key.D1 or Key.D2 or Key.D3 or Key.D5 or Key.D6 or Key.D7 or Key.D8)
             {
-                SetMode(AppMode.Edit);
-                SetTool(e.Key switch
+                var tool = e.Key switch
                 {
                     Key.D1 => EditTool.Text,
                     Key.D2 => EditTool.Highlight,
@@ -344,7 +347,9 @@ namespace Scalpel
                     Key.D6 => EditTool.Image,
                     Key.D7 => EditTool.Signature,
                     _      => EditTool.Crop,   // Key.D8
-                });
+                };
+                SetTool(tool);
+                if (_currentTool == tool) SetTask(TaskForTool(tool));
                 e.Handled = true;
             }
             else if (e.Key == Key.Escape)
@@ -354,8 +359,7 @@ namespace Scalpel
                 // (the convention every large viewer uses), and only a second Esc closes the app.
                 if (_currentTool != EditTool.Select)
                 {
-                    SetMode(AppMode.Edit);
-                    SetTool(EditTool.Select);
+                    SetTool(EditTool.Select);   // the current task stays (ruling R10)
                     e.Handled = true;
                     return;
                 }

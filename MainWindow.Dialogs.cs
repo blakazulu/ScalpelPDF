@@ -140,6 +140,9 @@ namespace Scalpel
                 var btn = new Button
                 {
                     Content   = label,
+                    // A language-independent id ("DlgBtnNo", ...) for UI automation: the label
+                    // itself is localized.
+                    Name      = "DlgBtn" + res,
                     Style     = (Style)Application.Current.FindResource(styleKey),
                     Width     = 80,
                     Margin    = new Thickness(8, 0, 0, 0),

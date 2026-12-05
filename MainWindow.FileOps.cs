@@ -1085,6 +1085,13 @@ namespace Scalpel
             // always shows the whole document instead of only the selected page onward.
             if (_viewMode == ViewMode.Grid) primaryPageIdx = 0;
             ClearSecondaryPages();
+            // Continuous view owns its own per-page overlays (SetupContinuousView). Going on would
+            // clear _continuousCanvases below and then discard every tile (the attach step only
+            // runs for Grid / Two-Page), leaving the visible pages without a registered overlay:
+            // annotations re-rendered through RenderAllAnnotations then land on the hidden
+            // single-page canvas (a placed signature never appears) and a page's form overlays
+            // cannot be found.
+            if (_viewMode == ViewMode.Continuous) return;
 
             double viewportW = PagePreviewPanel.ActualWidth;
             if (viewportW <= 0 || _doc.PageCount <= 1)

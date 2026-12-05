@@ -23,9 +23,13 @@ public sealed class AppSettingsGuard : IDisposable
     // the page) landed on the status bar or the title-bar Install badge instead of the page.
     // RecentFiles: snapshot/restore only - the harness's corpus files otherwise pile into the user's
     // real recent list.
+    // RailCollapsed / TaskPanelCollapsed (Task Home): a collapsed rail or task panel hides the rows
+    // every suite clicks; the taskhome suite toggles both. NoRecentFiles: Home's recent cards (the
+    // taskhome suite opens one) only exist while the user has not turned the list off.
     private static readonly string[] Managed =
         { "Theme", "Accent", "Locale", "ViewMode", "ZoomLevel", "OpenTabs", "LastFile",
-          "FitMode", "WindowWidth", "WindowHeight", "WindowTop", "WindowLeft", "WindowState", "RecentFiles" };
+          "FitMode", "WindowWidth", "WindowHeight", "WindowTop", "WindowLeft", "WindowState", "RecentFiles",
+          "RailCollapsed", "TaskPanelCollapsed", "NoRecentFiles" };
     private readonly Dictionary<string, object?> _saved = new();
 
     public static AppSettingsGuard SnapshotAndBaseline()
@@ -61,11 +65,16 @@ public sealed class AppSettingsGuard : IDisposable
             // A fixed, tall-enough window (the driver then centres it on the target monitor) instead
             // of whatever size the previous instance was left at. The fonts suite double-clicks text
             // drawn at the middle of an A4 page shown at 100%, so the middle of the page must be
-            // inside the viewport: the app's 700-px default height is not enough, and neither was a
-            // leftover 800x600 from the monkey suite.
-            key.SetValue("WindowWidth", "1000");
+            // inside the viewport: the app's default size is not enough once the task rail and the
+            // task panel sit beside the canvas, and neither was a leftover 800x600 from the monkey
+            // suite.
+            key.SetValue("WindowWidth", AppDriver.BaselineWindowWidth().ToString());
             key.SetValue("WindowHeight", AppDriver.BaselineWindowHeight().ToString());
             key.SetValue("WindowState", "Normal");
+            // Task Home: rail and task panel expanded, recent files remembered.
+            key.SetValue("RailCollapsed", "0");
+            key.SetValue("TaskPanelCollapsed", "0");
+            key.SetValue("NoRecentFiles", "0");
             foreach (var name in new[] { "WindowTop", "WindowLeft" })
                 key.DeleteValue(name, throwOnMissingValue: false);
         }

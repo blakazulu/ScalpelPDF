@@ -12,6 +12,21 @@ namespace Scalpel.Services
 
         public static IReadOnlyList<Release> Releases { get; } = new[]
         {
+            new Release("2.3.0", "December 2026", new[]
+            {
+                "A new look. The menu on the left now lists what you want to do (read, mark up, fill and sign, organize pages, protect, make it smaller and more), and the panel on the right shows only what that task needs. Open, undo, zoom, print and save sit in a bar above the page.",
+                "A new Home screen: drop PDFs or choose files, start a quick task (sign, combine, shrink for email, add a password), or reopen a recent file from its page preview.",
+                "Fill and sign now walks you through it step by step: fill the form fields, place your signature, add the date, then save. Signing with a digital certificate is still there as an advanced option.",
+                "Make it smaller now walks you through it step by step and shows how small the file will get at each level before you start.",
+                "Screen readers now read the names of the icon buttons, such as Undo, Save and the window buttons.",
+                "If making a file smaller produces an empty file, Scalpel now reports it as a failure and keeps your document as it was.",
+                "With the task panel hidden on the date step of Fill and sign, the small bar over the page now offers Place today's date.",
+                "In the step-by-step guides you can skip the signature when a form needs none, the keyboard stays in the panel as you move from step to step (Enter presses the main button), and a wrong certificate password takes you back to the certificate step to try again.",
+                "Making a file smaller never makes it bigger: if the result would grow, Scalpel keeps your file as it was and tells you.",
+                "Fixed: a signature placed in Scroll view now shows on the page.",
+                "Fixed: after saving a form with a filled-in text field, the saved file could not be opened again.",
+                "In Hebrew and Arabic the new layout is mirrored: the menu is on the right and the task panel on the left.",
+            }),
             new Release("2.2.2", "December 2026", new[]
             {
                 "Fixed: deleting, moving, inserting or merging pages, and removing a link, no longer throws away unsaved annotations on the other pages. They now stay with the page they were drawn on and are saved even on pages you have not looked at again.",

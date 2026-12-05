@@ -42,12 +42,36 @@ namespace Scalpel.Tests
         [InlineData(null)]
         [InlineData("")]
         [InlineData("garbage")]
-        public void Resolve_defaults_to_Light_Red_on_unknown_theme(string? themeRaw)
+        public void Resolve_defaults_to_Light_Green_on_unknown_theme(string? themeRaw)
         {
-            // Fresh install defaults to the Clinical look (Light + surgical Red).
+            // Fresh install defaults to the Task Home look (warm Light + green).
             var (theme, accent) = ThemeMigration.Resolve(themeRaw, accentRaw: null);
             Assert.Equal(Theme.Light, theme);
-            Assert.Equal(Accent.Red, accent);
+            Assert.Equal(Accent.Green, accent);
+        }
+
+        [Theory]
+        [InlineData("Amber", Accent.Amber)]
+        [InlineData("Red",   Accent.Red)]
+        [InlineData("Cyan",  Accent.Cyan)]
+        public void Resolve_keeps_a_saved_accent_when_the_theme_is_missing(string accentRaw, Accent expected)
+        {
+            // An existing user's saved accent is never replaced by the new default.
+            var (theme, accent) = ThemeMigration.Resolve(null, accentRaw);
+            Assert.Equal(Theme.Light, theme);
+            Assert.Equal(expected, accent);
+        }
+
+        [Theory]
+        [InlineData("Dark",  "Red",   Theme.Dark,  Accent.Red)]
+        [InlineData("Light", "Amber", Theme.Light, Accent.Amber)]
+        [InlineData("HighContrast", "Cyan", Theme.HighContrast, Accent.Cyan)]
+        public void Resolve_keeps_existing_users_saved_theme_and_accent(
+            string themeRaw, string accentRaw, Theme expectedTheme, Accent expectedAccent)
+        {
+            var (theme, accent) = ThemeMigration.Resolve(themeRaw, accentRaw);
+            Assert.Equal(expectedTheme, theme);
+            Assert.Equal(expectedAccent, accent);
         }
 
         [Fact]

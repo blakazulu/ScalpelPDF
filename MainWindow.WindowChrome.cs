@@ -97,6 +97,8 @@ namespace Scalpel
             }
             SaveWindowSettings(activeBeforeClose);
             base.OnClosing(e);
+            // Closing for real: background size estimates stop now, before PDFium shuts down.
+            if (!e.Cancel) CancelShrinkEstimates();
         }
 
     }

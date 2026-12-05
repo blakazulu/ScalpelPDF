@@ -41,11 +41,11 @@ public static class FontHebrewSuite
         driver.Relaunch(aDoc);
         System.Threading.Thread.Sleep(1200);
 
-        // Step 1: Edit mode. The relaunch above re-applied the settings baseline (single-page
+        // Step 1: the Mark up task. The relaunch above re-applied the settings baseline (single-page
         // view, 100% zoom), so the page preview is already in the right layout for canvas
-        // placement — only the ribbon mode needs switching.
-        report.Results.Add(runner.RunRaw(Suite, "mode:edit",
-            () => driver.EnsureSurface(Surface.EditMode), null, null));
+        // placement - only the task needs switching (its panel lists the Text tool).
+        report.Results.Add(runner.RunRaw(Suite, "task:markup",
+            () => driver.EnsureSurface(Surface.MarkUp), null, null));
 
         // Step 2: Activate the Text tool.
         report.Results.Add(runner.RunRaw(Suite, "tool:text",
@@ -119,7 +119,7 @@ public static class FontHebrewSuite
 
         // ─── Scenario B: edit EXISTING Hebrew text ───────────────────────────────
         // Relaunch the app with the hebrew-1p fixture (has "shalom" drawn near center).
-        // Switch to Edit mode, use Select tool, DOUBLE-CLICK the canvas to open the
+        // Switch to the Mark up task, use the Select tool, DOUBLE-CLICK the canvas to open the
         // inline edit box pre-filled with the PDF word, append more Hebrew, commit,
         // save, then assert a Hebrew char is still in the PDF via PdfPig.
         // We do NOT use RunRaw here because Relaunch starts a new log session.
@@ -156,7 +156,7 @@ public static class FontHebrewSuite
                 $"rotated-1p fixture not available ({rotatedPath})", Array.Empty<LogEntry>()));
 
         // ─── Scenario C: font-missing toast ──────────────────────────────────────
-        // Relaunch with missingfont-1p, Edit mode, Select tool, DOUBLE-CLICK the text.
+        // Relaunch with missingfont-1p, the Mark up task, the Select tool, DOUBLE-CLICK the text.
         // The FontResolver should report "MadeUpFontXYZ123" not installed and show toast.
         // Assert ToastCopyBtn appears within ~2.5s.
         if (!string.IsNullOrEmpty(missingFontPath) && File.Exists(missingFontPath))
@@ -194,10 +194,10 @@ public static class FontHebrewSuite
             report.Results.Add(new ActionResult(suite, "B:relaunch", Outcome.Pass,
                 null, emptyLogs));
 
-            // B-2: switch to Edit mode, then Select tool.
+            // B-2: switch to the Mark up task, then the Select tool.
             // EditTextAtPosition fires on DOUBLE-CLICK when EditTool.Select is active
             // (Canvas_MouseLeftButtonDown line ~5169: ClickCount==2 -> EditTextAtPosition).
-            driver.EnsureSurface(Surface.EditMode);
+            driver.EnsureSurface(Surface.MarkUp);
             System.Threading.Thread.Sleep(300);
             driver.Click("ToolSelectBtn");
             System.Threading.Thread.Sleep(300);
@@ -269,7 +269,7 @@ public static class FontHebrewSuite
             driver.Relaunch(path);
             System.Threading.Thread.Sleep(1200);
             if (!driver.IsAlive) { Check("F:relaunch", false, "app not alive"); return; }
-            driver.EnsureSurface(Surface.EditMode);
+            driver.EnsureSurface(Surface.MarkUp);
             System.Threading.Thread.Sleep(300);
             driver.Click("ToolSelectBtn");
             System.Threading.Thread.Sleep(300);
@@ -344,7 +344,7 @@ public static class FontHebrewSuite
 
         string? OpenEditAtCentre()
         {
-            driver.EnsureSurface(Surface.EditMode);
+            driver.EnsureSurface(Surface.MarkUp);
             System.Threading.Thread.Sleep(300);
             driver.Click("ToolSelectBtn");
             System.Threading.Thread.Sleep(300);
@@ -411,8 +411,8 @@ public static class FontHebrewSuite
             report.Results.Add(new ActionResult(suite, "C:relaunch", Outcome.Pass,
                 null, emptyLogs));
 
-            // C-2: Edit mode + Select tool
-            driver.EnsureSurface(Surface.EditMode);
+            // C-2: the Mark up task + the Select tool
+            driver.EnsureSurface(Surface.MarkUp);
             System.Threading.Thread.Sleep(300);
             driver.Click("ToolSelectBtn");
             System.Threading.Thread.Sleep(300);
@@ -498,10 +498,10 @@ public static class FontHebrewSuite
     private static void PlaceNewTextScenario(AppDriver driver, ActionRunner runner,
         RunReport report, string suite, string label, string text)
     {
-        // Edit mode. The relaunch re-applied the settings baseline (single-page view), so only
-        // the ribbon mode needs switching; ToolTextBtn lives in the Edit ribbon panel.
-        report.Results.Add(runner.RunRaw(suite, $"{label}:mode:edit",
-            () => driver.EnsureSurface(Surface.EditMode), null, null));
+        // The Mark up task. The relaunch re-applied the settings baseline (single-page view), so
+        // only the task needs switching; ToolTextBtn is a row in the Mark up panel.
+        report.Results.Add(runner.RunRaw(suite, $"{label}:task:markup",
+            () => driver.EnsureSurface(Surface.MarkUp), null, null));
 
         report.Results.Add(runner.RunRaw(suite, $"{label}:tool:text",
             () => driver.Click("ToolTextBtn"), null, null));

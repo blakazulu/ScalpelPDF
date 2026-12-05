@@ -53,30 +53,8 @@ namespace Scalpel
             if (tool != EditTool.Measure) ClearMeasureOverlay();
             _currentTool = tool;
 
-            var map = new (Button btn, EditTool t)[]
-            {
-                (_toolSelectBtn, EditTool.Select),
-                (_toolTextBtn, EditTool.Text),
-                (_toolHighlightBtn, EditTool.Highlight),
-                (_toolDrawBtn, EditTool.Draw),
-                (_toolLineBtn, EditTool.Line),
-                (_toolSignatureBtn, EditTool.Signature),
-                (_toolImageBtn, EditTool.Image),
-                (_toolCropBtn, EditTool.Crop)
-            };
-            foreach (var (btn, t) in map)
-            {
-                if (t == tool)
-                {
-                    btn.SetResourceReference(Control.BackgroundProperty, "AccentDim");
-                    btn.SetResourceReference(Control.ForegroundProperty, "Accent");
-                }
-                else
-                {
-                    btn.Background = Brushes.Transparent;
-                    btn.SetResourceReference(Control.ForegroundProperty, "TextPrimary");
-                }
-            }
+            // Mark the armed tool's row in the task panel (MainWindow.TaskRail.cs).
+            HighlightActiveCommands();
 
             // Apply the tool cursor to every page surface, not just the primary page.
             // In Grid / Two-Page / Continuous modes the secondary tiles are separate
@@ -99,6 +77,10 @@ namespace Scalpel
             else
                 HideTextSettings();
 
+            // A "Place today's date" prefill belongs to the Text tool only.
+            if (tool != EditTool.Text) _pendingTextPrefill = null;
+            _dateToolArmed = false;   // ArmDatePlacement sets it again after arming Text
+
             // Hide signature popup when switching away
             if (tool != EditTool.Signature)
             {
@@ -109,6 +91,8 @@ namespace Scalpel
             // Dismiss crop confirm bar when switching away from Crop
             if (tool != EditTool.Crop)
                 HideCropConfirmBar();
+
+            UpdateToolPill();
         }
 
         private void SidebarToggle_Click(object sender, RoutedEventArgs e)

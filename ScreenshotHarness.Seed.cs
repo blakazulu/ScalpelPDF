@@ -6,10 +6,10 @@ namespace Scalpel
 {
     public partial class MainWindow
     {
-        partial void SeedShotAnnotations(AppMode mode, int page)
+        partial void SeedShotAnnotations(Scalpel.Services.Wizards.TaskId task, int page)
         {
             // Canvas-space coordinates (top-left origin) over the displayed page.
-            if (mode == AppMode.Edit)
+            if (task == Scalpel.Services.Wizards.TaskId.MarkUp)
             {
                 AddAnnotation(new HighlightAnnotation
                 {
@@ -33,7 +33,7 @@ namespace Scalpel
                     ],
                 });
             }
-            else if (mode == AppMode.Sign)
+            else if (task == Scalpel.Services.Wizards.TaskId.FillSign)
             {
                 AddAnnotation(new SignatureAnnotation
                 {

@@ -147,7 +147,7 @@ public sealed class ActionRunner
 
         // B: expected click logged. Required ONLY for controls with no C-tier
         // assertion — for them the click log is the sole signal. A control with a
-        // passing assertion (e.g. re-clicking the already-active mode tab, a
+        // passing assertion (e.g. re-selecting the already-active rail task, a
         // legitimate no-op that fires no Click event) is already validated, so a
         // missing click log is not a failure.
         if (expectClickMsg != null && assertionKey == null &&

@@ -569,7 +569,7 @@ namespace Scalpel
             }
         }
 
-        private void ToolsSign_Click(object sender, RoutedEventArgs e)
+        private async void ToolsSign_Click(object sender, RoutedEventArgs e)
         {
             if (!RequireOpenDoc()) return;
             if (!EnsureUnrestrictedForWriteOut()) return;   // writes an unprotected signed copy
@@ -595,37 +595,22 @@ namespace Scalpel
                     note: Loc("Str_Sign_Note")))
                 return;
 
-            // Optional RFC-3161 trusted timestamp (PAdES-T). Uses the configured TSA URL or a default.
-            Scalpel.Services.ITimestampClient? timestamp = timestampField.Checked
-                ? new Scalpel.Services.Signing.HttpTimestampClient(App.GetSetting("SignTimestampUrl"))
-                : null;
-
-            // Optional visible signature: a captioned box in a chosen corner of the first page.
-            Scalpel.Services.SignatureAppearance? appearance = null;
-            if (visibleField.Value != visOff && _doc is not null && _doc.PageCount > 0)
+            var opts = new Scalpel.Services.CertSignOptions
             {
-                var p0 = _doc.Pages[0];
-                double pw = p0.Width.Point, ph = p0.Height.Point;
-                const double boxW = 200, boxH = 64, margin = 36;
-                double x1, y1;
-                if (visibleField.Value == visBL) { x1 = margin; y1 = margin; }
-                else if (visibleField.Value == visTR) { x1 = pw - margin - boxW; y1 = ph - margin - boxH; }
-                else if (visibleField.Value == visTL) { x1 = margin; y1 = ph - margin - boxH; }
-                else { x1 = pw - margin - boxW; y1 = margin; } // bottom-right (default)
-                x1 = Math.Max(0, x1); y1 = Math.Max(0, y1);
-                appearance = new Scalpel.Services.SignatureAppearance
-                {
-                    X1 = x1, Y1 = y1, X2 = x1 + boxW, Y2 = y1 + boxH,
-                    ShowName = true, ShowDate = true,
-                    Reason = string.IsNullOrWhiteSpace(reasonField.Value) ? null : reasonField.Value.Trim(),
-                };
-            }
+                // Optional RFC-3161 trusted timestamp (PAdES-T). Uses the configured TSA URL or a default.
+                Timestamp = timestampField.Checked,
+                TimestampUrl = App.GetSetting("SignTimestampUrl"),
+                // Optional visible signature: a captioned box in a chosen corner of the first page.
+                Visible = visibleField.Value == visBR ? Scalpel.Services.CertVisiblePosition.BottomRight
+                        : visibleField.Value == visBL ? Scalpel.Services.CertVisiblePosition.BottomLeft
+                        : visibleField.Value == visTR ? Scalpel.Services.CertVisiblePosition.TopRight
+                        : visibleField.Value == visTL ? Scalpel.Services.CertVisiblePosition.TopLeft
+                        : Scalpel.Services.CertVisiblePosition.Off,
+                Reason = reasonField.Value,
+                Ltv = ltvField.Checked,
+            };
 
             // 2) Acquire the signer — either a selected store certificate (+chain) or a .pfx path+password.
-            System.Security.Cryptography.X509Certificates.X509Certificate2? storeSigner = null;
-            System.Security.Cryptography.X509Certificates.X509Certificate2[]? storeChain = null;
-            string? pfxPath = null, pfxPassword = null;
-
             if (storeAvailable && sourceField.Value == storeOpt)
             {
                 var certs = Scalpel.Services.Signing.WindowsCertificateStore.ListSigningCertificates();
@@ -636,8 +621,8 @@ namespace Scalpel
                 if (!ShowToolForm(Loc("Str_Tool_Sign"), new[] { certField }, Loc("Str_Sign_Apply"))) return;
                 int idx = Array.IndexOf(labels, certField.Value);
                 if (idx < 0) idx = 0;
-                storeSigner = certs[idx];
-                storeChain = Scalpel.Services.Signing.WindowsCertificateStore.BuildChain(storeSigner);
+                opts.StoreSigner = certs[idx];
+                opts.StoreChain = Scalpel.Services.Signing.WindowsCertificateStore.BuildChain(certs[idx]);
             }
             else
             {
@@ -651,7 +636,7 @@ namespace Scalpel
                 RememberPickerFolder(Scalpel.Services.LastFolders.Certificate, ofd.FileName);
                 var pw = new ToolField(Loc("Str_Sign_Password"), ToolFieldKind.Password);
                 if (!ShowToolForm(Loc("Str_Tool_Sign"), new[] { pw }, Loc("Str_Sign_Apply"))) return;
-                pfxPath = ofd.FileName; pfxPassword = pw.Value;
+                opts.PfxPath = ofd.FileName; opts.PfxPassword = pw.Value;
             }
 
             // 3) Choose where to write the signed copy.
@@ -665,43 +650,100 @@ namespace Scalpel
             if (dlg.ShowDialog(this) != true) return;
             // Guarantee the extension: these dialogs have no AddExtension, so a typed name
             // with no ".pdf" was saved without one and would not reopen in Scalpel.
-            dlg.FileName = ChosenPath(dlg, "pdf");
+            opts.OutputPath = ChosenPath(dlg, "pdf");
 
-            // Sign the already-saved bytes by appending an incremental update — the document is
-            // NOT re-serialized, so the signed /ByteRange stays valid. Written straight to the
-            // user's chosen path (never adopted as the working copy, which would re-save it).
+            // The "do" half is shared with the Fill and sign wizard's certificate path. Ruling R3:
+            // the caller holds _longOps, never the do method.
+            var session = _s;
+            string? error;
+            using (_longOps.Begin())
+                error = await SignWithCertificateAsync(opts, session);
+
+            if (error is null)
+                ScalpelDialog.Show(this, Loc("Str_Sign_DoneMsg"));
+            else
+                ScalpelDialog.Show(this, $"{Loc("Str_Sign_Failed")}:\n{error}", "Scalpel",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+
+        /// <summary>
+        /// The "do" half of certificate signing (ToolsSign_Click and the Fill and sign wizard's
+        /// certificate path): writes a digitally signed copy of <paramref name="s"/>'s document, with
+        /// its pending marks and form values burned in, to <see cref="CertSignOptions.OutputPath"/>.
+        /// Returns null on success, else the error to show. Shows no dialog and never takes
+        /// <c>_longOps</c> (ruling R3: the caller does). <paramref name="s"/> must be the active
+        /// session when this is called (the working copy is built from it before the first await).
+        /// </summary>
+        private async Task<string?> SignWithCertificateAsync(Scalpel.Services.CertSignOptions opts, DocumentSession s)
+        {
+            if (s.Doc is null || !ReferenceEquals(s, _s)) return Loc("Str_Dlg_OpenPdfFirst");
+            // The signed copy is unprotected: a restricted document needs the owner password first
+            // (the callers offer it; this only refuses).
+            if (PdfPermissions.WriteOutNeedsUnlock(s.Permissions)) return Loc("Str_Perm_Restricted");
+            if (string.IsNullOrWhiteSpace(opts.OutputPath)) return Loc("Str_Sign_Failed");
+            if (opts.StoreSigner is null && string.IsNullOrEmpty(opts.PfxPath)) return Loc("Str_Sign_PickCert");
+
+            string output = opts.OutputPath;
+            string? src = null;
             try
             {
                 SetStatus(Loc("Str_Sign_Working"));
-                string src = BuildWorkingSourceFile();
-                if (storeSigner is not null)
-                    PdfSigningService.SignFileWithCertificate(src, dlg.FileName, storeSigner, storeChain, timestamp, appearance);
-                else
-                    PdfSigningService.SignFile(src, dlg.FileName, pfxPath!, pfxPassword, timestamp, appearance);
-
-                // Optional long-term validation: append a DSS with the chain + any reachable CRLs.
-                if (ltvField.Checked)
+                // Built on the UI thread from the live document, before the first await.
+                src = BuildWorkingSourceFile(s.Id);
+                string input = src;
+                Scalpel.Services.SignatureAppearance? appearance = null;
+                if (opts.Visible != Scalpel.Services.CertVisiblePosition.Off && s.Doc.PageCount > 0)
                 {
-                    SetStatus(Loc("Str_Sign_LtvWorking"));
-                    var ltvCerts = storeSigner is not null
-                        ? new[] { storeSigner }.Concat(storeChain
-                            ?? Array.Empty<System.Security.Cryptography.X509Certificates.X509Certificate2>()).ToArray()
-                        : PdfSigningService.LoadCertificates(pfxPath!, pfxPassword);
-                    var crls = Scalpel.Services.Signing.RevocationCollector.CollectCrls(ltvCerts);
-                    byte[] signedBytes = System.IO.File.ReadAllBytes(dlg.FileName);
-                    byte[] withDss = PdfSigningService.AddDss(signedBytes, ltvCerts, crls);
-                    System.IO.File.WriteAllBytes(dlg.FileName, withDss);
+                    var p0 = s.Doc.Pages[0];
+                    appearance = Scalpel.Services.CertSignOptions.AppearanceFor(
+                        opts.Visible, p0.Width.Point, p0.Height.Point, opts.Reason);
                 }
+                string ltvStatus = Loc("Str_Sign_LtvWorking");
 
-                SetStatus(string.Format(Loc("Str_Sign_Done"), System.IO.Path.GetFileName(dlg.FileName)));
-                ScalpelDialog.Show(this, Loc("Str_Sign_DoneMsg"));
+                // Sign the already-saved bytes by appending an incremental update - the document is
+                // NOT re-serialized, so the signed /ByteRange stays valid. Written straight to the
+                // output path (never adopted as the working copy, which would re-save it).
+                await Task.Run(() =>
+                {
+                    Scalpel.Services.ITimestampClient? timestamp = opts.Timestamp
+                        ? new Scalpel.Services.Signing.HttpTimestampClient(opts.TimestampUrl)
+                        : null;
+                    if (opts.StoreSigner is not null)
+                        PdfSigningService.SignFileWithCertificate(input, output, opts.StoreSigner, opts.StoreChain, timestamp, appearance);
+                    else
+                        PdfSigningService.SignFile(input, output, opts.PfxPath!, opts.PfxPassword, timestamp, appearance);
+
+                    // Optional long-term validation: append a DSS with the chain + any reachable CRLs.
+                    if (opts.Ltv)
+                    {
+                        Dispatcher.BeginInvoke(new Action(() => SetStatus(ltvStatus)));
+                        var ltvCerts = opts.StoreSigner is not null
+                            ? new[] { opts.StoreSigner }.Concat(opts.StoreChain
+                                ?? Array.Empty<System.Security.Cryptography.X509Certificates.X509Certificate2>()).ToArray()
+                            : PdfSigningService.LoadCertificates(opts.PfxPath!, opts.PfxPassword);
+                        var crls = Scalpel.Services.Signing.RevocationCollector.CollectCrls(ltvCerts);
+                        byte[] signedBytes = System.IO.File.ReadAllBytes(output);
+                        byte[] withDss = PdfSigningService.AddDss(signedBytes, ltvCerts, crls);
+                        System.IO.File.WriteAllBytes(output, withDss);
+                    }
+                });
+
+                SetStatus(string.Format(Loc("Str_Sign_Done"), System.IO.Path.GetFileName(output)));
+                Scalpel.Services.Logger.Info("Tools", "sign.cert.success", "Signed copy written",
+                    new { file = System.IO.Path.GetFileName(output), visible = opts.Visible.ToString(), ltv = opts.Ltv, timestamp = opts.Timestamp });
+                return null;
             }
             catch (Exception ex)
             {
                 Scalpel.Services.Logger.Error("Tools", "sign.fail", ex.Message, ex);
                 SetStatus(Loc("Str_Sign_Failed"));
-                ScalpelDialog.Show(this, $"{Loc("Str_Sign_Failed")}:\n{ex.Message}", "Scalpel",
-                    MessageBoxButton.OK, MessageBoxImage.Error);
+                return ex.Message;
+            }
+            finally
+            {
+                // The burned copy was only the signing input: gone once signing is over, success or
+                // not (never the file the session works from).
+                if (src is not null && !Scalpel.Services.DocumentPath.Same(src, s.WorkingPath)) App.ReleaseTempFile(src);
             }
         }
 
@@ -743,32 +785,109 @@ namespace Scalpel
 
             // Pinned before the first await: the result must land back in the document that
             // started the compression even though tab switching is refused for the whole run.
+            // Ruling R3: the caller holds _longOps, never the do method.
             var session = _s;
-            using var op = _longOps.Begin();
+            CompressResult result;
+            using (_longOps.Begin())
+                result = await CompressSessionAsync(session, opts);
+
+            if (result.Outcome == CompressOutcome.Failed)
+                ScalpelDialog.Show(this, $"{Loc("Str_Shrink_Status_Failed")}:\n{result.Error}", "Scalpel",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            else if (result.Outcome == CompressOutcome.NotSmaller)
+                // Ruling R15: information, not a failure - the document was left as it was.
+                ScalpelDialog.Show(this, string.Format(Loc("Str_Shrink_Grew"), FmtSize(result.Before), FmtSize(result.After)));
+        }
+
+        /// <summary>What a compression did (see <see cref="CompressSessionAsync"/>).</summary>
+        private enum CompressOutcome
+        {
+            /// <summary>The result replaced the working copy.</summary>
+            Applied,
+            /// <summary>The result was larger than the document, so it was thrown away (ruling R15).</summary>
+            NotSmaller,
+            /// <summary>It did not work; <see cref="CompressResult.Error"/> says why.</summary>
+            Failed,
+        }
+
+        /// <param name="Before">The document's working copy size when the compression started (what the user was shown).</param>
+        /// <param name="After">The compressed size (0 when it failed).</param>
+        private sealed record CompressResult(CompressOutcome Outcome, long Before, long After, string? Error = null);
+
+        /// <summary>
+        /// The "do" half of compression (ToolsCompress_Click and the Make it smaller wizard):
+        /// rasterizes <paramref name="s"/>'s document (pending marks and form values burned in) at
+        /// <paramref name="opts"/>. A result no larger than the document is adopted as its working
+        /// copy (AdoptTransformedFile: the document changes, the user's file is untouched until
+        /// Save, no undo); a larger one is thrown away and the document stays as it was, not dirty
+        /// (ruling R15, <see cref="CompressionEstimate.Check"/>), and an empty one is a failure. "Before" is the working
+        /// copy's size, the size the user is shown, in both paths. Shows no dialog and never takes
+        /// <c>_longOps</c> (ruling R3: the caller does). <paramref name="s"/> must be the active
+        /// session when this is called (the working copy is built from it before the first
+        /// await). A cancelled <paramref name="ct"/> stops between pages, leaves the document
+        /// unchanged and throws <see cref="OperationCanceledException"/>.
+        /// </summary>
+        private async Task<CompressResult> CompressSessionAsync(DocumentSession s, CompressionOptions opts,
+            System.Threading.CancellationToken ct = default)
+        {
+            if (s.Doc is null || s.WorkingPath is null) return new(CompressOutcome.Failed, 0, 0, Loc("Str_Dlg_OpenPdfFirst"));
+            if (!ReferenceEquals(s, _s)) return new(CompressOutcome.Failed, 0, 0, Loc("Str_Shrink_NotActive"));
+            // The callers offer the owner password first (RequirePermission); this only refuses.
+            if (!PdfPermissions.IsAllowed(s.Permissions, PdfPermissionSet.Modify))
+                return new(CompressOutcome.Failed, 0, 0, Loc("Str_Perm_Restricted"));
 
             // Whole flow inside one try so any managed failure (building the working copy, the
-            // native rasterization, or adopting the result) shows a dialog instead of crashing.
-            string outPath = App.MakeTempFile("compressed", session.Id);
-            SetStatus("Compressing…");
+            // native rasterization, or adopting the result) comes back as the error instead of crashing.
+            long before = SafeLen(s.WorkingPath);
+            string outPath = App.MakeTempFile("compressed", s.Id);
+            string? src = null;
+            SetStatus(Loc("Str_Shrink_Status_Working"));
             try
             {
-                string src = BuildWorkingSourceFile(session.Id);
-                long before = SafeLen(src);
+                src = BuildWorkingSourceFile(s.Id);
+                string source = src;
                 await Task.Run(() =>
                 {
-                    using var rasterizer = new DocnetPageRasterizer(src, 2200);
-                    PdfCompressionService.Compress(rasterizer, opts, outPath);
-                });
+                    using var rasterizer = new DocnetPageRasterizer(source, 2200);
+                    IPageRasterizer pages = ct.CanBeCanceled ? new CancellablePageRasterizer(rasterizer, ct) : rasterizer;
+                    PdfCompressionService.Compress(pages, opts, outPath);
+                }, ct);
+                // Finished: a Cancel that came after the last page is too late; the result stands.
                 long after = SafeLen(outPath);
-                AdoptTransformedFile(session, outPath,
-                    $"Compressed {FmtSize(before)} → {FmtSize(after)} ({Pct(before, after)}). Text is now image-based.");
+                var check = CompressionEstimate.Check(before, after);
+                // An empty result is a broken run: the normal failure path below (temps released,
+                // the document unchanged, the error shown).
+                if (check == CompressionCheck.Empty)
+                    throw new InvalidOperationException(Loc("Str_Shrink_EmptyOutput"));
+                if (check == CompressionCheck.Larger)
+                {
+                    App.ReleaseTempFile(outPath);
+                    App.ReleaseTempFile(src);
+                    Scalpel.Services.Logger.Info("Tools", "compress.not_smaller", "Compression result was larger; the document is unchanged",
+                        new { before, after });
+                    if (ReferenceEquals(s, _s)) SetStatus(string.Format(Loc("Str_Shrink_Grew"), FmtSize(before), FmtSize(after)));
+                    return new(CompressOutcome.NotSmaller, before, after);
+                }
+                AdoptTransformedFile(s, outPath,
+                    string.Format(Loc("Str_Shrink_Status_Done"), FmtSize(before), FmtSize(after), Pct(before, after)));
+                return new(CompressOutcome.Applied, before, after);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                Scalpel.Services.Logger.Info("Tools", "compress.cancelled", "Compression cancelled; the document is unchanged");
+                App.ReleaseTempFile(outPath);
+                App.ReleaseTempFile(src);
+                if (ReferenceEquals(s, _s)) SetStatus(Loc("Str_Shrink_Cancelled"));
+                throw;
             }
             catch (Exception ex)
             {
                 Scalpel.Services.Logger.Error("Tools", "compress.fail", ex.Message, ex);
-                SetStatus("Compression failed");
-                ScalpelDialog.Show(this, $"Compression failed:\n{ex.Message}", "Scalpel",
-                    MessageBoxButton.OK, MessageBoxImage.Error);
+                // Never a file the session already works from (a failure late inside the adopt).
+                foreach (var temp in new[] { outPath, src })
+                    if (temp is not null && !Scalpel.Services.DocumentPath.Same(temp, s.WorkingPath)) App.ReleaseTempFile(temp);
+                SetStatus(Loc("Str_Shrink_Status_Failed"));
+                return new(CompressOutcome.Failed, before, 0, ex.Message);
             }
         }
 
@@ -1358,21 +1477,5 @@ namespace Scalpel
         }
     }
 
-    // ---- minimal themed form -------------------------------------------------------------------
-
-    internal enum ToolFieldKind { Text, Int, Password, Combo, Check }
-
-    internal sealed class ToolField
-    {
-        public ToolField(string label, ToolFieldKind kind, string? value = null,
-            string[]? options = null, bool isChecked = false)
-        {
-            Label = label; Kind = kind; Value = value ?? ""; Options = options; Checked = isChecked;
-        }
-        public string Label { get; }
-        public ToolFieldKind Kind { get; }
-        public string Value { get; set; }
-        public string[]? Options { get; }
-        public bool Checked { get; set; }
-    }
+    // ToolField / ToolFieldKind (the minimal themed form's field model) live in Services/ToolField.cs.
 }

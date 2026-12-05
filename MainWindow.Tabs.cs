@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using Scalpel.Services;
+using Scalpel.Services.Wizards;
 
 namespace Scalpel
 {
@@ -92,6 +93,7 @@ namespace Scalpel
             s.FormText.Clear();
             s.FormCheck.Clear();
             s.FormRadio.Clear();
+            InvalidateFormFields(s);
             s.SearchRects.Clear();
             s.SearchPages.Clear();
             s.SearchCursor = -1;
@@ -271,6 +273,12 @@ namespace Scalpel
                 }));
             }));
             SetStatus(string.Format(Loc("Str_Opened"), s.DisplayName, _doc.PageCount));
+
+            // A tool that stays armed across the switch gets its options back (DeactivateSession hid them).
+            RestoreArmedToolOptions();
+
+            // The incoming document's own task (Home gives way to the document's last task).
+            SetTask(s.Wizards.ActiveTask is TaskId shown && shown != TaskId.Home ? shown : s.LastDocumentTask);
         }
 
         /// <summary>
@@ -280,7 +288,13 @@ namespace Scalpel
         /// </summary>
         private void DeactivateSession()
         {
+            // Commit first: committing the date text box re-renders the Fill and sign wizard, and
+            // that render must happen before the teardown, not after it.
             try { CommitActiveTextBox(); } catch { }
+            // Wizard step content of the outgoing tab is torn down while _s is still that tab
+            // (the re-render after the switch finds nothing left to tear down).
+            try { TearDownStepContent(); } catch { }
+            ForgetDatePlacement();   // a "Place today's date" prefill must not follow into the next tab
             try { ClearSelection(); ClearTextSelection(); } catch { }
             try { HideDrawSettings(); HideTextSettings(); HideSignaturePopup(); } catch { }
             try { HideCropConfirmBar(); } catch { }
@@ -334,7 +348,12 @@ namespace Scalpel
         {
             try
             {
-                if (ReferenceEquals(target, _s)) return;
+                if (ReferenceEquals(target, _s))
+                {
+                    // Clicking the shown tab while Home is up goes back to the document.
+                    if (_s.Doc is not null && _s.Wizards.ActiveTask == TaskId.Home) SetTask(_s.LastDocumentTask);
+                    return;
+                }
                 if (_tabs.IndexOf(target) < 0) return;
                 if (_longOps.IsBusy) { ShowToast(Loc("Str_Tab_Busy")); return; }
                 var previous = _s;
@@ -743,7 +762,7 @@ namespace Scalpel
             var first = _tabs.FindByPath(list[0], t => t.Doc is null ? null : t.OriginalPath);
             if (first is not null) SwitchTo(first);        // land on the first file, like Explorer's order
             if (edit && _doc is not null && list.Exists(p => Scalpel.Services.DocumentPath.Same(_originalFile, p)))
-                SetMode(AppMode.Edit);
+                SetTask(TaskId.MarkUp);
         }
 
         /// <summary>Clears the file identity of a session left without a document.</summary>

@@ -151,49 +151,43 @@ namespace Scalpel
         }
 
         private void LangEnRadio_Checked(object sender, RoutedEventArgs e)
-            => Scalpel.Services.LocaleManager.Apply(Scalpel.Services.Locale.EnUS);
+            => ApplyLocale(Scalpel.Services.Locale.EnUS);
 
         private void LangEsRadio_Checked(object sender, RoutedEventArgs e)
-            => Scalpel.Services.LocaleManager.Apply(Scalpel.Services.Locale.Es);
+            => ApplyLocale(Scalpel.Services.Locale.Es);
 
         private void LangZhTWRadio_Checked(object sender, RoutedEventArgs e)
-            => Scalpel.Services.LocaleManager.Apply(Scalpel.Services.Locale.ZhTW);
+            => ApplyLocale(Scalpel.Services.Locale.ZhTW);
 
         private void LangZhCNRadio_Checked(object sender, RoutedEventArgs e)
-            => Scalpel.Services.LocaleManager.Apply(Scalpel.Services.Locale.ZhCN);
+            => ApplyLocale(Scalpel.Services.Locale.ZhCN);
 
         private void LangBnRadio_Checked(object sender, RoutedEventArgs e)
-            => Scalpel.Services.LocaleManager.Apply(Scalpel.Services.Locale.Bn);
+            => ApplyLocale(Scalpel.Services.Locale.Bn);
 
         private void LangTrRadio_Checked(object sender, RoutedEventArgs e)
-            => Scalpel.Services.LocaleManager.Apply(Scalpel.Services.Locale.TrTR);
+            => ApplyLocale(Scalpel.Services.Locale.TrTR);
 
         private void LangHeRadio_Checked(object sender, RoutedEventArgs e)
-            => Scalpel.Services.LocaleManager.Apply(Scalpel.Services.Locale.He);
+            => ApplyLocale(Scalpel.Services.Locale.He);
 
         private void LangArRadio_Checked(object sender, RoutedEventArgs e)
-            => Scalpel.Services.LocaleManager.Apply(Scalpel.Services.Locale.Ar);
+            => ApplyLocale(Scalpel.Services.Locale.Ar);
 
         private void LangRuRadio_Checked(object sender, RoutedEventArgs e)
-            => Scalpel.Services.LocaleManager.Apply(Scalpel.Services.Locale.Ru);
+            => ApplyLocale(Scalpel.Services.Locale.Ru);
 
-        // The four exclusive view-mode buttons are grouped RadioButtons (GroupName
-        // "ViewModeGroup"), so they fire Checked when activated — by mouse, keyboard, or UI
-        // automation's SelectionItem pattern alike. UpdateViewModeButtons keeps their checked
-        // state in sync when the mode is changed programmatically (e.g. via keyboard shortcut).
+        // The four view-mode handlers kept their *_Checked names from the ribbon's radio buttons;
+        // the Read task's command rows call them through RunCommand. UpdateViewModeButtons marks
+        // the row of the layout shown, including after a keyboard shortcut.
         private void ViewSingle_Checked(object sender, RoutedEventArgs e)     { SetViewMode(ViewMode.Single);     UpdateViewModeButtons(); }
         private void ViewContinuous_Checked(object sender, RoutedEventArgs e) { SetViewMode(ViewMode.Continuous); UpdateViewModeButtons(); }
         private void ViewTwoPage_Checked(object sender, RoutedEventArgs e)    { SetViewMode(ViewMode.TwoPage);    UpdateViewModeButtons(); }
         private void ViewGrid_Checked(object sender, RoutedEventArgs e)       { SetViewMode(ViewMode.Grid);       UpdateViewModeButtons(); }
         private void ViewFit_Click(object sender, RoutedEventArgs e)        => FitToWidth();
 
-        private void UpdateViewModeButtons()
-        {
-            ViewSingleBtn.IsChecked     = _viewMode == ViewMode.Single;
-            ViewContinuousBtn.IsChecked = _viewMode == ViewMode.Continuous;
-            ViewTwoPageBtn.IsChecked    = _viewMode == ViewMode.TwoPage;
-            ViewGridBtn.IsChecked       = _viewMode == ViewMode.Grid;
-        }
+        // The layout rows live in the Read task's command list (MainWindow.TaskRail.cs).
+        private void UpdateViewModeButtons() => HighlightActiveCommands();
 
         private const int  WM_GETMINMAXINFO   = 0x0024;
         private const int  WM_DPICHANGED      = 0x02E0;

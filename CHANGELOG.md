@@ -7,12 +7,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this
 ## [Unreleased]
 
 ### Added
+- A new Home screen: drop PDFs or choose files, start a quick task (sign a document, combine files, shrink for email, add a password), or reopen one of your last 10 files from a card with its first page as a preview.
+- Fill and sign is now a step-by-step guide: fill the form fields (skipped when the document has none), place your signature, add the date, review, save. Signing with a digital certificate is an advanced path inside the same guide.
+- Make it smaller is now a step-by-step guide with three levels (Small, Balanced, Light touch); each shows an estimate of the new size, worked out in the background, before you start. The run can be cancelled.
+- The UI test harness (`Scalpel.E2E`) has a new `taskhome` suite: task switching in the left menu, opening a file from Home, placing a signature and saving through Fill and sign, and running Make it smaller.
 - `docs/KILLERPDF-UPSTREAM-1.9.8-ANALYSIS.md`: triage of upstream KillerPDF changes from 1.8.61 to 1.9.8 (engine replacement, redaction, protected files, OCR, tabs, Explorer), with Port, Verify, Idea and Skip verdicts.
 
 ### Changed
+- New look ("Task Home"): the ribbon, the quick-access buttons and the Tools menu are replaced by a menu of tasks on the left and a panel on the right that shows only what the chosen task needs. Every command is still there, each under one task. Open, undo, redo, zoom, print and save are in a floating bar above the page; the menu and the panel can each be collapsed, and Scalpel remembers it.
+- Each open document remembers its own task and where you were in a guide when you switch tabs.
+- In the step-by-step guides: the Fill and sign signature step is optional (its button reads Skip until you place one), the keyboard focus stays in the panel from step to step with Enter pressing the main button only while the focus is there, and a failed certificate signing goes back to the certificate step instead of Review. The Review step names the file Save writes into.
+- The README describes the new task-based layout, the step-by-step guides and the Make it smaller size estimate.
+- A fresh install now starts in a warm light theme with a green accent. Existing theme and accent choices are kept. The light and dark themes were retuned to warmer neutrals.
+- Tool settings (text size and color, highlight and pen colors) now appear in the task panel, or in a small bar over the page when the panel is hidden, instead of a floating toolbar.
+- Tool shortcuts now also show the task that holds the tool (Crop shows Organize pages, Signature shows Fill and sign, the rest show Mark up). Esc goes back to Select and keeps the current task.
+- In Hebrew and Arabic the new layout is mirrored: the menu is on the right and the task panel on the left.
+- Clicks on controls built in code are now logged with their automation id instead of a bare control type.
 - Redaction box placement on rotated pages now goes through a tested helper (`Services/RedactionGeometry.cs`) that uses the page rotation explicitly (no behaviour change). Redacted pages were also checked: no annotations, form fields or document-info metadata survive.
 
 ### Fixed
+- Making a file smaller never makes it bigger: when the result would be larger than the original, it is thrown away, the document is left as it was, and Scalpel says so.
+- A signature placed while in Scroll (continuous) view now shows on the page. It was always saved, but it did not appear on screen.
+- Saving a form with a filled-in text field no longer produces a file that Scalpel cannot open again.
 - In single-page and two-page view, scrolling down past the bottom of a zoomed-in page now continues to the next page, and scrolling up past the top goes back to the end of the previous page. Before, the wheel stopped at the page edge.
 - OCR now tells you when a language pack is missing, also when you read with more than one language at once (each language is checked on its own, in the folder OCR actually uses).
 - Saving a document now deletes the temporary working copy it replaces instead of keeping it until the tab closes.
@@ -23,6 +39,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this
 - Pressing Enter on a save prompt now saves instead of discarding your changes. Enter on a Yes/No question picks Yes, except where Yes is destructive (delete pages, remove password, opt in to update checks), where it still picks No.
 - Dialog buttons (OK, Cancel, Yes, No) are now translated in all nine languages instead of always English.
 - A restored tab whose file was moved now closes with a single short message.
+- Screen readers now announce the icon-only buttons (document bar, rail footer, panel and rail collapse, window buttons) by name instead of reading the icon character.
+- A compression that produces an empty file is now reported as a failure instead of "the file would grow".
+- With the task panel collapsed on the Fill and sign date step, the bar over the page now also offers "Place today's date".
 
 ### Security
 - The single-instance channel only accepts the current Windows user.

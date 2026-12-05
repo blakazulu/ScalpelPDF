@@ -56,6 +56,7 @@
     <Compile Include="..\Services\PdfPermissions.cs" Link="Services\PdfPermissions.cs" />
     <Compile Include="..\Services\PdfSigningService.cs" Link="Services\PdfSigningService.cs" />
     <Compile Include="..\Services\Signing\WindowsCertificateStore.cs" Link="Services\Signing\WindowsCertificateStore.cs" />
+    <Compile Include="..\Services\CertSignOptions.cs" Link="Services\CertSignOptions.cs" />
     <Compile Include="..\Services\MetadataSanitizer.cs" Link="Services\MetadataSanitizer.cs" />
     <Compile Include="..\Services\PdfRasterTools.cs" Link="Services\PdfRasterTools.cs" />
     <Compile Include="..\Services\PdfCompressionService.cs" Link="Services\PdfCompressionService.cs" />
@@ -88,6 +89,7 @@
     <Compile Include="..\Services\ViewerRenderResolution.cs" Link="Services\ViewerRenderResolution.cs" />
     <Compile Include="..\Services\LinkTargetPolicy.cs" Link="Services\LinkTargetPolicy.cs" />
     <Compile Include="..\Services\FormAppearance.cs" Link="Services\FormAppearance.cs" />
+    <Compile Include="..\Services\FormXObjectBuilder.cs" Link="Services\FormXObjectBuilder.cs" />
     <Compile Include="..\Services\PrintPageRange.cs" Link="Services\PrintPageRange.cs" />
     <Compile Include="..\Services\OcrAssets.cs" Link="Services\OcrAssets.cs" />
     <Compile Include="..\Services\LastFolders.cs" Link="Services\LastFolders.cs" />
@@ -128,6 +130,15 @@
     <Compile Include="..\Services\UndoBudgetCoordinator.cs" Link="Services\UndoBudgetCoordinator.cs" />
     <Compile Include="..\Services\OpenTabsSetting.cs" Link="Services\OpenTabsSetting.cs" />
     <Compile Include="..\Services\StartupOpenPolicy.cs" Link="Services\StartupOpenPolicy.cs" />
+    <Compile Include="..\Services\ToolField.cs" Link="Services\ToolField.cs" />
+    <Compile Include="..\Services\FormFieldLocator.cs" Link="Services\FormFieldLocator.cs" />
+    <Compile Include="..\Services\CompressionEstimate.cs" Link="Services\CompressionEstimate.cs" />
+    <Compile Include="..\Services\Wizards\WizardModel.cs" Link="Services\Wizards\WizardModel.cs" />
+    <Compile Include="..\Services\Wizards\WizardState.cs" Link="Services\Wizards\WizardState.cs" />
+    <Compile Include="..\Services\Wizards\CommandEntry.cs" Link="Services\Wizards\CommandEntry.cs" />
+    <Compile Include="..\Services\Wizards\TaskCatalog.cs" Link="Services\Wizards\TaskCatalog.cs" />
+    <Compile Include="..\Services\RecentTimeLabel.cs" Link="Services\RecentTimeLabel.cs" />
+    <Compile Include="..\Services\Wizards\WizardView.cs" Link="Services\Wizards\WizardView.cs" />
   </ItemGroup>
 
 </Project>

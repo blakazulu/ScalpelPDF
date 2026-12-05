@@ -3,31 +3,17 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 
 namespace Scalpel
 {
     public partial class MainWindow
     {
-        // View-model row for the empty-state recent list.
-        private sealed record RecentItemVm(string Path, string FileName, string Dir);
-
         // Returns the recent files that still exist on disk (most-recent first).
         private List<string> ExistingRecentFiles() =>
-            App.GetRecentFiles().Where(p => { try { return File.Exists(p); } catch { return false; } }).ToList();
+            ExistingRecentEntries().Select(e => e.Path).ToList();
 
-        // Rebuilds the empty-state recent list; hides the header/list when there is nothing to show.
-        private void PopulateRecentList()
-        {
-            if (RecentList is null || RecentHeader is null) return;
-            var items = ExistingRecentFiles()
-                .Select(p => new RecentItemVm(p, Path.GetFileName(p), TrimDir(Path.GetDirectoryName(p) ?? "")))
-                .ToList();
-            RecentList.ItemsSource = items;
-            var vis = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            RecentList.Visibility = vis;
-            RecentHeader.Visibility = vis;
-        }
+        private static List<Scalpel.Services.RecentEntry> ExistingRecentEntries() =>
+            App.GetRecentEntries().Where(e => { try { return File.Exists(e.Path); } catch { return false; } }).ToList();
 
         // Shortens a directory to its last segment for compact display ("...\Docs").
         private static string TrimDir(string dir)
@@ -46,20 +32,11 @@ namespace Scalpel
             PopulateRecentList();
         }
 
-        private void RecentRow_Click(object sender, MouseButtonEventArgs e)
+        // Drops one file from the recent list (Home card's context menu).
+        private void RemoveRecent(string path)
         {
-            e.Handled = true; // do not also trigger the DropZone browse handler
-            if (sender is FrameworkElement fe && fe.Tag is string path) OpenRecent(path);
-        }
-
-        private void RecentRemove_Click(object sender, RoutedEventArgs e)
-        {
-            e.Handled = true;
-            if (sender is FrameworkElement fe && fe.Tag is string path)
-            {
-                App.RemoveRecentFile(path);
-                PopulateRecentList();
-            }
+            App.RemoveRecentFile(path);
+            PopulateRecentList();
         }
 
         // Rebuilds the dynamic "recent files" tail of the Open context menu on each open. The first

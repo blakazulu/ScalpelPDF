@@ -33,9 +33,6 @@ namespace Scalpel
         private System.Windows.Threading.DispatcherTimer? _rerenderTimer;
         private System.Threading.CancellationTokenSource? _secondaryRenderCts;
         private enum ViewMode { Single, Continuous, TwoPage, Grid }
-        private enum AppMode { View, Edit, Pages, Sign }
-        private AppMode _mode = AppMode.View;
-        private bool _suppressModeEvents;
         /// <summary>Set while a click inside the document updates the current page, so the
         /// selection change does not scroll that page back to the top of the viewport.</summary>
         private bool _suppressScrollToPage;
@@ -137,13 +134,11 @@ namespace Scalpel
         private double _drawWidth = 3;
         private byte _drawOpacity = 255;
         private Color _highlightColor = Color.FromArgb(80, 255, 255, 0);
-        private Border? _drawSettingsBar;
 
         // Text (typewriter) tool settings
         private double _textFontSize = 24;
         private TextAnnotation? _reeditOriginal;  // placed-text annotation currently being re-edited
         private Color _textColor = Colors.Black;
-        private Border? _textSettingsBar;
 
         // Signature / image resize
         private bool _isResizingSig;
@@ -173,8 +168,6 @@ namespace Scalpel
         private Rectangle? _cropPreviewRectBorder;  // unused after refactor; kept to avoid null-ref in cleanup
         private readonly List<System.Windows.Shapes.Path> _cropBrackets = []; // L-bracket corner visuals
         private Border? _cropConfirmBar;
-        private readonly Button _toolCropBtn = null!;
-        private readonly Button _toolLineBtn = null!;
         private readonly List<Rectangle> _cropHandles = [];
         private string? _activeCropHandleTag; // "NW" | "NE" | "SE" | "SW"
         private Point _cropHandleDragStart;
@@ -225,12 +218,6 @@ namespace Scalpel
         // Per-page overlay canvases for Continuous view, keyed by page index.
         private readonly Dictionary<int, Canvas> _continuousCanvases = [];
         private readonly Grid _pageContentGrid = null!;
-        private readonly Button _toolSelectBtn = null!;
-        private readonly Button _toolTextBtn = null!;
-        private readonly Button _toolHighlightBtn = null!;
-        private readonly Button _toolDrawBtn = null!;
-        private readonly Button _toolSignatureBtn = null!;
-        private readonly Button _toolImageBtn = null!;
         private readonly Button _saveAsBtnRef = null!;
         private readonly MenuItem _closeFileBtnRef = null!;
         private readonly ComboBox _zoomBox = null!;
@@ -249,14 +236,6 @@ namespace Scalpel
             _annotationCanvas = (Canvas)FindName("AnnotationCanvas")!;
             _activeCanvas = _annotationCanvas;
             _pageContentGrid = (Grid)FindName("PageContentGrid")!;
-            _toolSelectBtn = (Button)FindName("ToolSelectBtn")!;
-            _toolTextBtn = (Button)FindName("ToolTextBtn")!;
-            _toolHighlightBtn = (Button)FindName("ToolHighlightBtn")!;
-            _toolDrawBtn = (Button)FindName("ToolDrawBtn")!;
-            _toolSignatureBtn = (Button)FindName("ToolSignatureBtn")!;
-            _toolImageBtn = (Button)FindName("ToolImageBtn")!;
-            _toolCropBtn = (Button)FindName("ToolCropBtn")!;
-            _toolLineBtn = (Button)FindName("ToolLineBtn")!;
             _sidebarToggleBtn = (Button)FindName("SidebarToggleBtn")!;
             _sidebarBorder = (Border)FindName("SidebarBorder")!;
             _sidebarCol = (ColumnDefinition)FindName("SidebarCol")!;
@@ -275,9 +254,8 @@ namespace Scalpel
             LoadSignatures();
             BuildContextMenu();
             SetTool(EditTool.Select);
-            SetMode(AppMode.View);
-            UpdateViewModeButtons();
             PopulateRecentList();
+            InitTaskFrame();   // task rail + panel (MainWindow.TaskRail.cs)
             ApplyGrainTexture();
             SourceInitialized += MainWindow_SourceInitialized;
             _tabs.Add(_s);   // the first session: an empty placeholder the first open fills

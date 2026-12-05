@@ -43,6 +43,121 @@ namespace Scalpel
             List<string> Options);
 
         /// <summary>
+        /// The Tag of every form-field overlay control: marks it as a form overlay (see
+        /// <see cref="IsFormOverlayTag"/>) and carries the widget's key - its object number, or the
+        /// synthetic -(pageIndex * 10000 + indexInAnnots) for an inline widget, the same key
+        /// FormFieldLocator returns - so the Fill and sign wizard can focus a field by it.
+        /// </summary>
+        private sealed class FormOverlayMark
+        {
+            public FormOverlayMark(int objNum) => ObjNum = objNum;
+            public int ObjNum { get; }
+            public override string ToString() => FormOverlayTag;
+        }
+
+        /// <summary>True for the Tag of a form-field overlay control.</summary>
+        private static bool IsFormOverlayTag(object? tag) =>
+            tag is FormOverlayMark || tag as string == FormOverlayTag;
+
+        /// <summary>
+        /// Shows page <paramref name="pageIndex"/> and puts the keyboard focus in the overlay control
+        /// of the widget keyed <paramref name="objectNumber"/> (a <see cref="FormFieldLocator"/> key),
+        /// scrolling it into view. The page's overlays are built when the page renders, so this
+        /// waits for them (a few short tries) and gives up quietly if the page never shows them.
+        /// </summary>
+        private async void FocusFormField(int pageIndex, int objectNumber)
+        {
+            try
+            {
+                if (_doc is null || pageIndex < 0 || pageIndex >= _doc.PageCount) return;
+                int gen = _sessionGeneration;
+                if (PageList.SelectedIndex != pageIndex) PageList.SelectedIndex = pageIndex;
+
+                for (int attempt = 0; attempt < 25; attempt++)
+                {
+                    await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+                    if (IsStale(gen)) return;
+                    if (FindFormOverlay(pageIndex, objectNumber) is { } el)
+                    {
+                        el.BringIntoView();
+                        // A comb field takes its typing in the transparent TextBox on top of its cells.
+                        UIElement target = el is Grid g && g.Children.OfType<TextBox>().LastOrDefault() is { } inner ? inner : el;
+                        // A check box / radio overlay is a Border that is not focusable: it is made
+                        // focusable just for this, and put back once the focus leaves it (or if it
+                        // never arrives), so it does not join the tab order for good.
+                        if (!target.Focusable && target is FrameworkElement tfe)
+                        {
+                            tfe.Focusable = true;
+                            RoutedEventHandler? restore = null;
+                            restore = (_, _) => { tfe.Focusable = false; tfe.LostFocus -= restore; };
+                            tfe.LostFocus += restore;
+                            if (!tfe.Focus()) restore(tfe, new RoutedEventArgs());
+                            else Keyboard.Focus(tfe);
+                            return;
+                        }
+                        target.Focus();
+                        Keyboard.Focus(target);
+                        return;
+                    }
+                    await Task.Delay(80);
+                }
+                Scalpel.Services.Logger.Debug("Forms", "form.focus.notfound", "Form field overlay not shown",
+                    new { page = pageIndex + 1, obj = objectNumber });
+            }
+            catch (Exception ex)
+            {
+                Scalpel.Services.Logger.Warn("Forms", "form.focus.fail", "Could not focus a form field",
+                    new { page = pageIndex + 1, error = ex.Message });
+            }
+        }
+
+        /// <summary>The overlay control of widget <paramref name="objectNumber"/> on page <paramref name="pageIndex"/>, if drawn.</summary>
+        private FrameworkElement? FindFormOverlay(int pageIndex, int objectNumber)
+        {
+            Canvas? canvas = _continuousCanvases.TryGetValue(pageIndex, out var pc) ? pc
+                : PageList.SelectedIndex == pageIndex ? _annotationCanvas : null;
+            if (canvas is null) return null;
+            foreach (var child in canvas.Children)
+                if (child is FrameworkElement fe && fe.Tag is FormOverlayMark m && m.ObjNum == objectNumber)
+                    return fe;
+            return null;
+        }
+
+        /// <summary>
+        /// The fillable widgets of <paramref name="s"/>'s document (<see cref="FormFieldLocator"/>),
+        /// from the session's cache when it was made for this same document object and page count.
+        /// </summary>
+        private static IReadOnlyList<FormFieldRef> LocateFormFields(DocumentSession s)
+        {
+            var doc = s.Doc;
+            if (doc is null) return [];
+            int pages;
+            try { pages = doc.PageCount; } catch { pages = -1; }
+            if (s.FormFields is not null && ReferenceEquals(s.FormFieldsDoc, doc) && s.FormFieldsPageCount == pages)
+                return s.FormFields;
+            var found = FormFieldLocator.Locate(doc);
+            s.FormFields = found;
+            s.FormFieldsDoc = doc;
+            s.FormFieldsPageCount = pages;
+            return found;
+        }
+
+        /// <summary>Drops <paramref name="s"/>'s cached field list (its document changed under it).</summary>
+        private static void InvalidateFormFields(DocumentSession s)
+        {
+            s.FormFields = null;
+            s.FormFieldsDoc = null;
+        }
+
+        /// <summary>How many fields the user has filled in this session (texts with a value, ticked
+        /// check boxes, chosen radio groups), from the form value dictionaries. Values the document
+        /// already held when it was opened are not counted: the Review line says "fields you filled".</summary>
+        private static int CountFilledFormFields(DocumentSession s) =>
+            s.FormText.Values.Count(v => !string.IsNullOrWhiteSpace(v))
+            + s.FormCheck.Values.Count(v => v)
+            + s.FormRadio.Values.Count(v => !string.IsNullOrEmpty(v));
+
+        /// <summary>
         /// Scans the current page's /Annots for Widget subtypes and overlays interactive
         /// WPF controls on the annotation canvas so the user can fill in form fields.
         /// </summary>
@@ -59,7 +174,7 @@ namespace Scalpel
 
             // Remove stale overlays without wiping the entire canvas.
             for (int i = canvas.Children.Count - 1; i >= 0; i--)
-                if (canvas.Children[i] is FrameworkElement fe && fe.Tag as string == FormOverlayTag)
+                if (canvas.Children[i] is FrameworkElement fe && IsFormOverlayTag(fe.Tag))
                     canvas.Children.RemoveAt(i);
 
             var fields = GetPageFormFields(pageIndex, canvasW, canvasH);
@@ -105,7 +220,7 @@ namespace Scalpel
                     fontSize = Math.Max(10, fontSize);
                     var tb = new TextBox
                     {
-                        Tag              = FormOverlayTag,
+                        Tag              = new FormOverlayMark(f.ObjNum),
                         Width            = SafeSize(f.Cw, 100),
                         Height           = SafeSize(f.Ch, 20),
                         Text             = cur,
@@ -144,7 +259,7 @@ namespace Scalpel
                     string cur = _formTextValues.TryGetValue(f.ObjNum, out var tv) ? tv : f.CurrentValue;
                     var combo = new ComboBox
                     {
-                        Tag       = FormOverlayTag,
+                        Tag       = new FormOverlayMark(f.ObjNum),
                         Width     = f.Cw,
                         Height    = f.Ch,
                         IsEnabled = !f.IsReadOnly,
@@ -184,7 +299,7 @@ namespace Scalpel
                     };
                     var box = new Border
                     {
-                        Tag             = FormOverlayTag,
+                        Tag             = new FormOverlayMark(f.ObjNum),
                         Width           = f.Cw,
                         Height          = f.Ch,
                         Background      = fieldBg,
@@ -245,7 +360,7 @@ namespace Scalpel
 
                     var radioBorder = new Border
                     {
-                        Tag    = FormOverlayTag,
+                        Tag    = new FormOverlayMark(f.ObjNum),
                         Width  = f.Cw,
                         Height = f.Ch,
                         Background = Brushes.Transparent,
@@ -644,7 +759,7 @@ namespace Scalpel
             string cur = _formTextValues.TryGetValue(f.ObjNum, out var tv) ? tv : f.CurrentValue;
             if (cur.Length > cells) cur = cur.Substring(0, cells);
 
-            var grid = new Grid { Tag = FormOverlayTag, Width = w, Height = h };
+            var grid = new Grid { Tag = new FormOverlayMark(f.ObjNum), Width = w, Height = h };
 
             grid.Children.Add(new Border
             {
@@ -838,110 +953,13 @@ namespace Scalpel
             catch (Exception ex) { Scalpel.Services.Logger.Error("Error", "GenerateCheckBoxAppearance", "GenerateCheckBoxAppearance failed", ex); }
         }
 
-        /// <summary>
-        /// Creates an indirect PdfDictionary stream object representing a Form XObject,
-        /// suitable for use as an /AP /N appearance stream.
-        /// </summary>
-        private PdfDictionary? BuildFormXObject(string fontName, double w, double h, string content, bool isZaDb = false)
-        {
-            byte[] bytes = System.Text.Encoding.GetEncoding("iso-8859-1").GetBytes(content);
+        /// <summary>A form XObject for a field appearance in the current document (Services/FormXObjectBuilder.cs).</summary>
+        private PdfDictionary? BuildFormXObject(string fontName, double w, double h, string content, bool isZaDb = false) =>
+            _doc is null ? null : Scalpel.Services.FormXObjectBuilder.Build(_doc, fontName, w, h, content, isZaDb);
 
-            var xobj = new PdfDictionary(_doc);
-            xobj.Elements["/Type"]     = new PdfName("/XObject");
-            xobj.Elements["/Subtype"]  = new PdfName("/Form");
-            xobj.Elements["/FormType"] = new PdfInteger(1);
-
-            var bbox = new PdfArray(_doc);
-            bbox.Elements.Add(new PdfReal(0));
-            bbox.Elements.Add(new PdfReal(0));
-            bbox.Elements.Add(new PdfReal(w));
-            bbox.Elements.Add(new PdfReal(h));
-            xobj.Elements["/BBox"] = bbox;
-
-            // Inline font resource — avoids adding top-level objects for every field.
-            var fontEntry = new PdfDictionary(_doc);
-            fontEntry.Elements["/Type"]    = new PdfName("/Font");
-            fontEntry.Elements["/Subtype"] = new PdfName("/Type1");
-            fontEntry.Elements["/BaseFont"] = isZaDb
-                ? new PdfName("/ZapfDingbats")
-                : new PdfName("/Helvetica");
-            if (!isZaDb)
-                fontEntry.Elements["/Encoding"] = new PdfName("/WinAnsiEncoding");
-
-            var fontDict = new PdfDictionary(_doc);
-            fontDict.Elements[fontName] = fontEntry;
-
-            var res = new PdfDictionary(_doc);
-            res.Elements["/Font"] = fontDict;
-            xobj.Elements["/Resources"] = res;
-
-            if (!TryAttachStreamBytes(xobj, bytes)) return null;
-
-            _doc!.Internals.AddObject(xobj);
-            return xobj;
-        }
-
-        /// <summary>
-        /// Sets /AP /N on a widget annotation to the given form XObject (indirect ref).
-        /// Replaces any existing AP entry.
-        /// </summary>
-        private static void AttachAppearance(PdfDictionary widgetAnn, PdfDictionary xobj)
-        {
-            var apDict = new PdfDictionary();
-            apDict.Elements["/N"] = xobj.Reference;
-            widgetAnn.Elements["/AP"] = apDict;
-        }
-
-        /// <summary>
-        /// Attaches raw content bytes to a PdfDictionary as a stream.
-        /// Accesses PdfDictionary.PdfStream via reflection because its constructor is internal.
-        /// Falls back to the backing field if the property setter is protected.
-        /// </summary>
-        private static bool TryAttachStreamBytes(PdfDictionary dict, byte[] bytes)
-        {
-            try
-            {
-                var dictType   = typeof(PdfDictionary);
-                var streamType = dictType.GetNestedType("PdfStream",
-                    System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
-                if (streamType is null) return false;
-
-                // Try (byte[], PdfDictionary) ctor first, then (byte[]) only
-                System.Reflection.ConstructorInfo? ctor =
-                    streamType.GetConstructor(
-                        System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance,
-                        null, [typeof(byte[]), typeof(PdfDictionary)], null) ??
-                    streamType.GetConstructor(
-                        System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance,
-                        null, [typeof(byte[])], null);
-                if (ctor is null) return false;
-
-                object streamObj = ctor.GetParameters().Length == 2
-                    ? ctor.Invoke([bytes, dict])
-                    : ctor.Invoke([bytes]);
-
-                // Try public Stream property setter first
-                var prop = dictType.GetProperty("Stream",
-                    System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
-                if (prop?.CanWrite == true)
-                {
-                    prop.SetValue(dict, streamObj);
-                    return true;
-                }
-
-                // Fall back to the backing field
-                var field = dictType.GetField("_stream",
-                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-                if (field is not null)
-                {
-                    field.SetValue(dict, streamObj);
-                    return true;
-                }
-
-                return false;
-            }
-            catch { return false; }
-        }
+        /// <summary>Sets /AP /N on a widget annotation to the given form XObject (Services/FormXObjectBuilder.cs).</summary>
+        private static void AttachAppearance(PdfDictionary widgetAnn, PdfDictionary xobj) =>
+            Scalpel.Services.FormXObjectBuilder.AttachAppearance(widgetAnn, xobj);
 
         /// <summary>
         /// Parses a PDF Default Appearance string ("/Helv 12 Tf 0 g") to extract

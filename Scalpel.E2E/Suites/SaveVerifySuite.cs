@@ -40,10 +40,10 @@ public static class SaveVerifySuite
         report.Results.Add(AssertPdfContains(Suite, "inplace-save:persisted", saveDoc, InPlaceMarker));
     }
 
-    // Edit-mode → Text tool → click canvas → type marker → commit (re-click the tool).
+    // Mark up task, Text tool, click canvas, type marker, commit (re-click the tool).
     private static void PlaceTextAnnotation(AppDriver driver, string text)
     {
-        driver.EnsureSurface(Surface.EditMode); // relaunch re-applied the single-page baseline; just switch ribbon mode
+        driver.EnsureSurface(Surface.MarkUp); // relaunch re-applied the single-page baseline; just switch the task
         System.Threading.Thread.Sleep(200);
         driver.Click("ToolTextBtn");
         System.Threading.Thread.Sleep(200);

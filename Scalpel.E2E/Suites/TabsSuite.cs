@@ -316,8 +316,10 @@ public static class TabsSuite
             System.Threading.Thread.Sleep(400);
         }
 
-        driver.EnsureSurface(Surface.ToolsMenu);
-        driver.Click("ToolsCompressMenuItem");
+        // The dialog version of compression: the "Make it smaller" row under the Make it smaller
+        // wizard's "More" list (EnsureSurface opens it).
+        driver.EnsureSurface(Surface.Shrink);
+        driver.Click("Cmd_ToolsCompress");
         System.Threading.Thread.Sleep(500);
         // ToolsCompress_Click's own gate (_longOps.Begin()) and the Task.Run of the rasterizer both
         // start synchronously once this confirms - no sleep here on purpose, so the very next
@@ -340,6 +342,9 @@ public static class TabsSuite
         // Let compression finish (a 50-page document at 2200 DPI takes a few seconds), then
         // confirm switching resumes normally.
         System.Threading.Thread.Sleep(9000);
+        // A mostly-text document grows when its pages become images, so (ruling R15) the result
+        // is not applied and a "nothing was changed" message comes up once the run ends.
+        WaitFor(() => { DismissNotSmaller(driver); return !driver.OpenDialogDescriptions().Any(); }, 30000, 500);
         PressCtrl(driver, VirtualKeyShort.TAB);
         System.Threading.Thread.Sleep(500);
         report.Results.Add(Result(suite, "busy:switch-resumes-after-operation",
@@ -468,10 +473,12 @@ public static class TabsSuite
         System.Threading.Thread.Sleep(1500);
         string a = Nm(multiPage), b = Nm(fileB);
 
-        driver.EnsureSurface(Surface.ViewMode);
+        driver.EnsureSurface(Surface.Read);
         driver.Click("ViewContinuousBtn");
         System.Threading.Thread.Sleep(1500);
-        bool continuous = driver.IsSelected("ViewContinuousBtn");
+        // The layout row is a plain Button (no selected state); the app persists the layout it
+        // switched to (SetViewMode -> the ViewMode setting), which is the readable signal.
+        bool continuous = AppDriver.ReadAppSetting("ViewMode") == "Continuous";
         report.Results.Add(Result(suite, "view-state:continuous-on", continuous,
             "ViewContinuousBtn did not switch the view to Continuous"));
 
@@ -756,8 +763,10 @@ public static class TabsSuite
         System.Threading.Thread.Sleep(2000);
         string huge = Nm(hugePath), b = Nm(fileB);
 
-        driver.EnsureSurface(Surface.ToolsMenu);
-        driver.Click("ToolsCompressMenuItem");
+        // The dialog version of compression: the "Make it smaller" row under the Make it smaller
+        // wizard's "More" list (EnsureSurface opens it).
+        driver.EnsureSurface(Surface.Shrink);
+        driver.Click("Cmd_ToolsCompress");
         System.Threading.Thread.Sleep(500);
         bool confirmed = driver.AnswerDialog("Compress");
         report.Results.Add(Result(suite, "queued-open:compress-confirmed", confirmed,
@@ -774,7 +783,9 @@ public static class TabsSuite
             "(if the compress already finished, the window was too short to test)"));
 
         // 150 pages at the compressor's 2200 px raster take a while; poll rather than guess.
-        bool opened = WaitForActive(driver, b, 120000, 500);
+        // The queued open waits for every modal, including the R15 "nothing was changed" message a
+        // growing compress ends with, so answer that while polling.
+        bool opened = WaitFor(() => { DismissNotSmaller(driver); return driver.ReadText("FileNameLabel") == b; }, 120000, 500);
         System.Threading.Thread.Sleep(800);
         var chips = ChipLabels(driver);
         report.Results.Add(Result(suite, "queued-open:opens-after-operation",
@@ -787,11 +798,11 @@ public static class TabsSuite
     // Shared helpers
     // ---------------------------------------------------------------
 
-    // Edit-mode → Text tool → click canvas → type marker → commit (re-click the tool). Mirrors
+    // Mark up task, Text tool, click canvas, type marker, commit (re-click the tool). Mirrors
     // SaveVerifySuite.PlaceTextAnnotation.
     private static void PlaceTextAnnotation(AppDriver driver, string text)
     {
-        driver.EnsureSurface(Surface.EditMode);
+        driver.EnsureSurface(Surface.MarkUp);
         System.Threading.Thread.Sleep(200);
         driver.Click("ToolTextBtn");
         System.Threading.Thread.Sleep(200);
@@ -844,6 +855,13 @@ public static class TabsSuite
     }
 
     /// <summary>Polls until the active document (FileNameLabel) is <paramref name="name"/>.</summary>
+    /// <summary>Answers the R15 "it would have grown ... so nothing was changed" message if it is up.</summary>
+    private static void DismissNotSmaller(AppDriver driver)
+    {
+        if (driver.OpenDialogDescriptions().Any(d => d.Contains("nothing was changed")))
+            driver.AnswerDialog("OK", 1000);
+    }
+
     private static bool WaitForActive(AppDriver driver, string name, int timeoutMs = 2000, int stepMs = 200) =>
         WaitFor(() => driver.ReadText("FileNameLabel") == name, timeoutMs, stepMs);
 
@@ -940,30 +958,14 @@ public static class TabsSuite
     }
 
     /// <summary>
-    /// Invokes the Pages ribbon's Rotate button (no x:Name - found by its tooltip, which WPF
-    /// surfaces as the UIA HelpText) on the active tab's selected page.
+    /// Invokes the Organize pages task's "Rotate pages" row (AutomationId Cmd_RotatePagesToolbar,
+    /// the old Pages ribbon Rotate button's handler) on the active tab's selected page.
     /// </summary>
     internal static bool InvokeRotate(AppDriver driver)
     {
-        driver.EnsureSurface(Surface.PagesMode);
+        driver.EnsureSurface(Surface.Organize);
         System.Threading.Thread.Sleep(300);
-        try
-        {
-            var btn = driver.MainWindow.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Button))
-                .FirstOrDefault(e =>
-                {
-                    try
-                    {
-                        return (e.HelpText ?? "").StartsWith("Rotate Selected Pages Clockwise", StringComparison.Ordinal)
-                            && !e.Properties.IsOffscreen.ValueOrDefault;
-                    }
-                    catch { return false; }
-                });
-            if (btn == null || !btn.Patterns.Invoke.IsSupported) return false;
-            btn.Patterns.Invoke.Pattern.Invoke();
-            return true;
-        }
-        catch { return false; }
+        return driver.Click("Cmd_RotatePagesToolbar");
     }
 
     /// <summary>This process's live working files: scalpel_p{pid}_*.pdf in %LOCALAPPDATA%\Scalpel\Temp.</summary>

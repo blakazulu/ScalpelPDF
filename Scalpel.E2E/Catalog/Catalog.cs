@@ -2,89 +2,132 @@
 
 namespace Scalpel.E2E;
 
+/// <summary>
+/// Every control the singles scan clicks once, in order. Task Home (docs/UI-REFERENCE.md): the
+/// task rail on the left, the floating document bar, the page sidebar, and one task panel that
+/// shows only the chosen task's command rows. A row's AutomationId is <c>Cmd_&lt;handler stem&gt;</c>,
+/// except the rows that replaced ribbon buttons, which keep the old name (ToolTextBtn, ViewGridBtn...).
+/// <see cref="AppDriver.EnsureSurface"/> picks the row's task on the rail first (and opens a
+/// wizard's "More" list, where Fill and sign's and Make it smaller's rows live).
+/// </summary>
 public static class Catalog
 {
     public static IReadOnlyList<ControlSpec> All { get; } =
     [
-        // Mode tabs (always visible)
-        new("ModeViewTab",  Surface.AlwaysVisible, "modeViewActive"),
-        new("ModeEditTab",  Surface.AlwaysVisible, "modeEditActive"),
-        new("ModePagesTab", Surface.AlwaysVisible, "modePagesActive"),
-        new("ModeSignTab",  Surface.AlwaysVisible, "modeSignActive"),
+        // Rail tasks (RadioButtons). Selecting one shows its panel; the assertion reads the
+        // selection back. Read goes last so the scan continues from the default document task.
+        // RailHomeBtn shows Home over the document; the document bar stays in the automation tree
+        // under it, and every later control first selects its own task, so Home never hides it.
+        new("RailHomeBtn",        Surface.AlwaysVisible, "task:Home"),
+        new("RailMarkUpBtn",      Surface.AlwaysVisible, "task:MarkUp"),
+        new("RailFillSignBtn",    Surface.AlwaysVisible, "task:FillSign"),
+        new("RailOrganizeBtn",    Surface.AlwaysVisible, "task:Organize"),
+        new("RailProtectBtn",     Surface.AlwaysVisible, "task:Protect"),
+        new("RailShrinkBtn",      Surface.AlwaysVisible, "task:Shrink"),
+        new("RailOcrBtn",         Surface.AlwaysVisible, "task:Ocr"),
+        new("RailStampBtn",       Surface.AlwaysVisible, "task:Stamp"),
+        new("RailCheckExportBtn", Surface.AlwaysVisible, "task:CheckExport"),
+        new("RailReadBtn",        Surface.AlwaysVisible, "task:Read"),
 
-        // File group / zoom (always visible). NOTE: the Open button (OpenMenuBtn) is NOT
-        // auto-clicked — invoking it raises a modal OS file picker that would wedge the
-        // single-pass scan; it is listed in SinglesSuite.ExcludedFromCoverage. The Save
-        // button (SaveAsBtn → Save_Click → SaveInPlace) saves with no dialog and is safe.
-        new("SaveAsBtn",     Surface.AlwaysVisible, null),
+        // Document bar (always shown while a document is open). NOTE: the Open button
+        // (OpenMenuBtn) is NOT auto-clicked - it raises a modal OS file picker; it is listed in
+        // SinglesSuite.ExcludedFromCoverage. The Save button (SaveAsBtn -> Save_Click -> SaveInPlace)
+        // saves with no dialog and is safe. Print opens the Windows print dialog, which the runner
+        // dismisses (cancelling the print).
+        new("UndoBtn",       Surface.AlwaysVisible, null),
+        new("RedoBtn",       Surface.AlwaysVisible, null),
         new("ZoomOutBtn",    Surface.AlwaysVisible, "zoomDecreased"),
         new("ZoomInBtn",     Surface.AlwaysVisible, "zoomIncreased"),
-        new("SidebarToggleBtn", Surface.AlwaysVisible, null),
-        // Document tab strip (under the ribbon, always shown - MainWindow.Tabs.cs). The "+" button
-        // is always present and safe to click (NewDocument() opens a blank tab). TabMoreBtn (the
-        // "all tabs" chevron) only enters the UIA tree with 7+ tabs open, which the flat singles
-        // scan never reaches - it is excluded in SinglesSuite.ExcludedFromCoverage and exercised
-        // directly in TabsSuite instead. The chips themselves (BuildTabChip) are built in code with
-        // no AutomationId, so they never appear in the coverage cross-check either.
+        new("PrintBtn",      Surface.AlwaysVisible, null),
+        new("SaveAsBtn",     Surface.AlwaysVisible, null),
+        // Page sidebar. The outlines tab is disabled on a document without bookmarks; the runner
+        // skips a disabled control as a pass.
+        new("SidebarPagesTab",    Surface.PageSidebar, null),
+        new("SidebarOutlinesTab", Surface.PageSidebar, null),
+        new("SidebarToggleBtn",   Surface.AlwaysVisible, null),
+        // Document tab strip (top strip, MainWindow.Tabs.cs). The "+" button is always present and
+        // safe to click (NewDocument() opens a blank tab). TabMoreBtn (the "all tabs" chevron) only
+        // enters the UIA tree with 7+ tabs open, which the flat singles scan never reaches - it is
+        // excluded in SinglesSuite.ExcludedFromCoverage and exercised directly in TabsSuite instead.
         new("TabAddBtn", Surface.AlwaysVisible, null),
-        // NOTE: SettingsBtn is not here — it is placed just before the settings group
-        // below, so the overlay it opens never obscures the view/edit/tool controls.
+        // Rail footer: the light/dark quick switch (the settings guard restores the theme).
+        // SettingsBtn is placed just before the settings group below, so the overlay it opens
+        // never covers the panel rows; What's New, About and Shortcuts open in-window overlays and
+        // are exercised as open/close pairs in JourneysSuite and TaskHomeSuite.
+        new("RailThemeBtn", Surface.AlwaysVisible, null),
 
-        // View mode panel
-        new("ViewSingleBtn",     Surface.ViewMode, null),
-        new("ViewContinuousBtn", Surface.ViewMode, null),
-        new("ViewTwoPageBtn",    Surface.ViewMode, null),
-        new("ViewGridBtn",       Surface.ViewMode, null),
-        new("ViewFitBtn",        Surface.ViewMode, null),
+        // Read and search. Layout rows end on One page, the baseline layout.
+        new("Cmd_OpenSearch",         Surface.Read, null),
+        new("Cmd_SidebarPagesTab",    Surface.Read, null),
+        new("Cmd_SidebarOutlinesTab", Surface.Read, null),
+        new("ViewContinuousBtn",      Surface.Read, null),
+        new("ViewTwoPageBtn",         Surface.Read, null),
+        new("ViewGridBtn",            Surface.Read, null),
+        new("ViewSingleBtn",          Surface.Read, null),
+        new("ViewFitBtn",             Surface.Read, null),
 
-        // Edit mode panel
-        new("ToolSelectBtn",    Surface.EditMode, null),
-        new("ToolTextBtn",      Surface.EditMode, null),
-        new("ToolHighlightBtn", Surface.EditMode, null),
-        new("ToolDrawBtn",      Surface.EditMode, null),
-        new("ToolImageBtn",     Surface.EditMode, null),
-        new("ToolLineBtn",      Surface.EditMode, null),
-        new("ToolCropBtn",      Surface.EditMode, null),
+        // Mark up. The Tool* rows arm a canvas tool (PairwiseSuite runs every ordered pair of them).
+        new("ToolSelectBtn",    Surface.MarkUp, null),
+        new("ToolTextBtn",      Surface.MarkUp, null),
+        new("ToolHighlightBtn", Surface.MarkUp, null),
+        new("ToolDrawBtn",      Surface.MarkUp, null),
+        new("ToolLineBtn",      Surface.MarkUp, null),
+        new("ToolImageBtn",     Surface.MarkUp, null),
+        // These open a window, a mode or a confirm that the runner dismisses (Clear asks first,
+        // and dismissing the question keeps the markup).
+        new("Cmd_ToolsComments",     Surface.MarkUp, null),
+        new("Cmd_ToolsMeasure",      Surface.MarkUp, null),
+        new("Cmd_ClearAnnotations",  Surface.MarkUp, null),
 
-        // Sign mode panel
-        new("ToolSignatureBtn", Surface.SignMode, null),
+        // Fill and sign: a wizard; its command rows sit under "More" (EnsureSurface opens it).
+        new("ToolSignatureBtn", Surface.FillSign, null),
+        new("Cmd_ToolsOcrForm", Surface.FillSign, null),
+        new("Cmd_ToolsSign",    Surface.FillSign, null),
 
-        // Tools menu (document-level operations). Each item lives in a ContextMenu, which WPF
-        // renders in its own popup window - hence AppDriver.FindInPopups. Surface.ToolsMenu
-        // reopens the menu before each item, because clicking one closes it.
-        //
-        // Every one of these opens a modal (a tool form, a confirm, or an OS file dialog) that
-        // ActionRunner's DismissModals closes straight after, which cancels the operation - so the
-        // scan exercises each handler's real entry path without altering the document. They are
-        // listed BEFORE SettingsBtn so the settings overlay is not up while the menu is open.
-        // The button that opens the menu, exercised in its own right.
-        new("ToolsMenuBtn",                   Surface.AlwaysVisible, null),
-        new("ToolsNumberingMenuItem",         Surface.ToolsMenu, null),
-        new("ToolsWatermarkMenuItem",         Surface.ToolsMenu, null),
-        new("ToolsTransformMenuItem",         Surface.ToolsMenu, null),
-        new("ToolsCompressMenuItem",          Surface.ToolsMenu, null),
-        new("ToolsDocumentInfoMenuItem",      Surface.ToolsMenu, null),
-        new("ToolsPreflightMenuItem",         Surface.ToolsMenu, null),
-        new("ToolsCommentsMenuItem",          Surface.ToolsMenu, null),
-        new("ToolsExportImagesMenuItem",      Surface.ToolsMenu, null),
-        new("ToolsCompareMenuItem",           Surface.ToolsMenu, null),
-        new("ToolsMeasureMenuItem",           Surface.ToolsMenu, null),
-        new("ToolsStraightenMenuItem",        Surface.ToolsMenu, null),
-        new("ToolsProtectMenuItem",           Surface.ToolsMenu, null),
-        new("ToolsSignMenuItem",              Surface.ToolsMenu, null),
-        new("ToolsSanitizeMenuItem",          Surface.ToolsMenu, null),
-        new("ToolsRedactMenuItem",            Surface.ToolsMenu, null),
-        // OCR entries: each first calls EnsureOcrReady, which either reports the engine is
-        // missing (a dialog the runner dismisses) or proceeds. Included because both paths are
-        // safe and neither writes to the document without a further confirmation.
-        new("ToolsOcrLanguageMenuItem",       Surface.ToolsMenu, null),
-        new("ToolsOcrExtractTextMenuItem",    Surface.ToolsMenu, null),
-        new("ToolsOcrPageToClipboardMenuItem", Surface.ToolsMenu, null),
-        new("ToolsOcrRegionMenuItem",         Surface.ToolsMenu, null),
-        new("ToolsOcrFormMenuItem",           Surface.ToolsMenu, null),
-        new("ToolsOcrMenuItem",               Surface.ToolsMenu, null),
+        // Organize pages. Every one of these opens a modal (a tool form, a confirm, or an OS file
+        // dialog) that ActionRunner's DismissModals closes straight after, which cancels it, or
+        // works on the scan's own temp copy of the corpus document (rotate, blank page, crop).
+        new("Cmd_MoveUp",             Surface.Organize, null),
+        new("Cmd_MoveDown",           Surface.Organize, null),
+        new("Cmd_RotatePagesToolbar", Surface.Organize, null),
+        new("Cmd_InsertBlankPage",    Surface.Organize, null),
+        new("Cmd_Delete",             Surface.Organize, null),
+        new("Cmd_Merge",              Surface.Organize, null),
+        new("Cmd_Split",              Surface.Organize, null),
+        new("ToolCropBtn",            Surface.Organize, null),
+        new("Cmd_ToolsStraighten",    Surface.Organize, null),
+        new("Cmd_ToolsTransform",     Surface.Organize, null),
 
-        // Settings overlay — SettingsBtn opens it and must be tested first so the
+        // Protect and black out.
+        new("Cmd_ToolsRedact",    Surface.Protect, null),
+        new("Cmd_ToolsSanitize",  Surface.Protect, null),
+        new("Cmd_ToolsProtect",   Surface.Protect, null),
+        new("Cmd_RemovePassword", Surface.Protect, null),
+
+        // Make it smaller: a wizard; the dialog version sits under "More".
+        new("Cmd_ToolsCompress", Surface.Shrink, null),
+
+        // Text from a scan (OCR). Each first calls EnsureOcrReady, which either reports the engine
+        // is missing (a dialog the runner dismisses) or proceeds. Both paths are safe and neither
+        // writes to the document without a further confirmation.
+        new("Cmd_ToolsOcrLanguage",          Surface.Ocr, null),
+        new("Cmd_ToolsOcrExtractText",       Surface.Ocr, null),
+        new("Cmd_ToolsOcrPageToClipboard",   Surface.Ocr, null),
+        new("Cmd_ToolsOcrRegion",            Surface.Ocr, null),
+        new("Cmd_ToolsOcr",                  Surface.Ocr, null),
+
+        // Stamp and number.
+        new("Cmd_ToolsNumbering",    Surface.Stamp, null),
+        new("Cmd_ToolsWatermark",    Surface.Stamp, null),
+        new("Cmd_ToolsDocumentInfo", Surface.Stamp, null),
+
+        // Check and export.
+        new("Cmd_ToolsPreflight",     Surface.CheckExport, null),
+        new("Cmd_ToolsCompare",       Surface.CheckExport, null),
+        new("Cmd_SaveFlattened",      Surface.CheckExport, null),
+        new("Cmd_ToolsExportImages",  Surface.CheckExport, null),
+
+        // Settings overlay - SettingsBtn opens it and must be tested first so the
         // overlay is up for the controls that live inside it.
         new("SettingsBtn",        Surface.AlwaysVisible, "settingsOverlayOpen"),
         // Accent BEFORE Theme on purpose: selecting High Contrast (a theme) DISABLES the
@@ -119,4 +162,8 @@ public static class Catalog
 
     public static IReadOnlyList<string> KnownIds { get; } =
         [.. All.Select(c => c.AutomationId)];
+
+    /// <summary>The Mark up rows that arm a canvas tool (the pairwise suite's set).</summary>
+    public static IReadOnlyList<ControlSpec> MarkUpTools { get; } =
+        [.. All.Where(c => c.Surface == Surface.MarkUp && c.AutomationId.StartsWith("Tool", StringComparison.Ordinal))];
 }

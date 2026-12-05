@@ -9,16 +9,14 @@ public static class Assertions
     {
         if (string.IsNullOrEmpty(assertionKey)) return (true, null);
 
-        // Mode is verified by the mode-tab RadioButton's selected state. The
-        // ModePanel* elements are StackPanels, which WPF does NOT surface in the
-        // UIA tree, so Find()ing them always fails — the tab's SelectionItem
-        // state is the reliable signal that the mode switched.
+        // Task Home: a rail task is verified by its rail RadioButton's selected state (the panel
+        // and Home are Grids/Borders, which WPF does NOT surface in the UIA tree, so the radio's
+        // SelectionItem state is the reliable signal that the task switched).
+        if (assertionKey!.StartsWith("task:", StringComparison.Ordinal))
+            return RailSelected(driver, $"Rail{assertionKey.Substring(5)}Btn");
+
         switch (assertionKey)
         {
-            case "modeViewActive":  return TabSelected(driver, "ModeViewTab");
-            case "modeEditActive":  return TabSelected(driver, "ModeEditTab");
-            case "modePagesActive": return TabSelected(driver, "ModePagesTab");
-            case "modeSignActive":  return TabSelected(driver, "ModeSignTab");
             case "settingsOverlayOpen":
                 // The overlay container isn't in the UIA tree either; assert a control that
                 // only lives inside the open Settings overlay. Use the Theme section header
@@ -39,10 +37,10 @@ public static class Assertions
         }
     }
 
-    private static (bool ok, string? reason) TabSelected(AppDriver driver, string tabId) =>
-        driver.IsSelected(tabId)
+    private static (bool ok, string? reason) RailSelected(AppDriver driver, string railId) =>
+        driver.IsSelected(railId)
             ? (true, null)
-            : (false, $"{tabId} is not selected after click");
+            : (false, $"{railId} is not selected after click");
 
     private static (bool ok, string? reason) ControlOnscreen(
         AppDriver driver, string automationId, string failReason)
