@@ -156,6 +156,8 @@ Every stage: What's New entry (`Services/Changelog.cs`), `CHANGELOG.md` under Un
 7. **Wizard state** is kept per task per session in memory (switching rail tasks or tabs keeps each half-finished wizard); it is not persisted across restart and is not added to `OpenTabs`.
 8. **Plan scope**: the implementation plan covers Stage 1 in full detail; Stages 2 and 3 get their own plans when reached, with any detail they need (e.g. Straighten/Transform steps) settled then.
 
+9. **Stage 2 toolbox layout (owner's pick, 2026-12-05):** Read and search and Mark up use an **icon strip** (all tools as a compact icon grid, the chosen tool's options in one card below; `mockups/redesign-r2/stage2-toolbox-panels.html`, option B). Organize pages uses a grouped action list that acts on the grid selection, with Delete confirmed inside the panel.
+
 ## 12. Left to the builder
 
 Exact XAML structure and control templates; names of new partial files (suggested `MainWindow.TaskRail.cs`, `MainWindow.Wizard.cs`, `MainWindow.Home.cs`); option-object shapes; how the size estimate samples pages; the warm Dark palette values (must pass contrast for text); icon glyph choices and re-subsetting; whether the rail collapse state persists (suggest yes, registry setting); translations of new strings into the 8 non-English locales.

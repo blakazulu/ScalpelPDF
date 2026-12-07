@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scalpel redesign 1 - Warm Studio</title>
+<script src="shared.js"></script>
+<style>
+:root{
+  --bg:#F3EFE9; --bar:#FBF9F6; --canvas:#E9E4DC; --panel:#F7F4EF;
+  --line:#E4DDD3; --line-2:#D6CEC2;
+  --ink:#2B2622; --ink-2:#6B625A; --ink-3:#9A9087;
+  --accent:#D4613A; --accent-2:#B94E2A; --wash:#FBE9E1;
+  --hover:#EFEAE3; --r:10px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Geist,'Segoe UI',sans-serif;font-size:13px;color:var(--ink);background:#CFC7BB;
+  display:grid;place-items:center;min-height:100vh;padding:24px;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.win{width:1320px;height:840px;background:var(--bg);border-radius:12px;overflow:hidden;display:grid;
+  grid-template-rows:46px 54px 1fr 34px;box-shadow:0 40px 100px -30px rgba(60,40,20,.45),0 0 0 1px rgba(60,40,20,.12)}
+
+/* title bar: logo + document tabs + command search + window controls */
+.title{display:flex;align-items:flex-end;gap:10px;padding:0 0 0 14px}
+.logo{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;align-self:center;margin-right:8px}
+.logo b{width:24px;height:24px;border-radius:7px;background:var(--accent);display:grid;place-items:center;color:#fff}
+.logo b svg{width:14px;height:14px;stroke-width:2.2}
+.tabs{display:flex;gap:2px;align-items:flex-end;flex:1;min-width:0}
+.tab{height:36px;display:flex;align-items:center;gap:8px;padding:0 10px 0 12px;border-radius:9px 9px 0 0;color:var(--ink-2);max-width:220px;transition:background .15s}
+.tab:hover{background:var(--hover)}
+.tab.on{background:var(--bar);color:var(--ink);box-shadow:0 -1px 0 var(--line) inset}
+.tab .i{width:15px;height:15px;color:var(--ink-3)}
+.tab.on .i:first-child{color:var(--accent)}
+.tab span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab .dot{width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.tab .x{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;opacity:.55}
+.tab .x:hover{background:var(--line);opacity:1}
+.tab .x svg{width:13px;height:13px}
+.newtab{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--ink-2);margin-bottom:3px}
+.newtab:hover{background:var(--hover)}
+.cmd{align-self:center;width:300px;height:30px;border-radius:9px;background:var(--bar);border:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 10px;color:var(--ink-3)}
+.cmd .i{width:15px;height:15px}
+.cmd kbd{margin-left:auto;font:500 11px Geist;background:var(--hover);border-radius:5px;padding:2px 6px;color:var(--ink-2)}
+.wc{display:flex;align-self:stretch}
+.wc button{width:46px;display:grid;place-items:center;color:var(--ink-2)}
+.wc button:hover{background:var(--hover)}.wc button:last-child:hover{background:#D9534F;color:#fff}
+.wc svg{width:14px;height:14px}
+
+/* toolbar: quick actions | tools with labels | doc actions */
+.bar{background:var(--bar);border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 12px;gap:6px}
+.ib{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:var(--ink-2);transition:background .12s,color .12s}
+.ib:hover{background:var(--hover);color:var(--ink)}
+.sep{width:1px;height:22px;background:var(--line);margin:0 6px}
+.tools{display:flex;gap:2px;margin:0 auto;background:var(--bg);padding:3px;border-radius:11px}
+.tool{height:34px;display:flex;align-items:center;gap:7px;padding:0 12px;border-radius:8px;color:var(--ink-2);font-weight:500;transition:background .12s,color .12s}
+.tool:hover{color:var(--ink);background:rgba(255,255,255,.6)}
+.tool.on{background:#fff;color:var(--accent-2);box-shadow:0 1px 2px rgba(60,40,20,.12),0 0 0 1px var(--line)}
+.tool:active{transform:scale(.97)}
+.btn{height:34px;padding:0 14px;border-radius:9px;display:flex;align-items:center;gap:7px;font-weight:500;color:var(--ink);border:1px solid var(--line-2);background:#fff}
+.btn:hover{background:var(--hover)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:var(--accent-2)}
+.btn .i{width:16px;height:16px}
+.menu-wrap{position:relative}
+.menu{position:absolute;right:0;top:42px;width:290px;background:#fff;border-radius:12px;padding:6px;z-index:10;
+  box-shadow:0 18px 50px -12px rgba(60,40,20,.35),0 0 0 1px var(--line);opacity:0;transform:translateY(-4px) scale(.98);transform-origin:top right;pointer-events:none;transition:opacity .15s ease-out,transform .15s ease-out}
+.menu.open{opacity:1;transform:none;pointer-events:auto}
+.mi{display:flex;gap:12px;align-items:center;width:100%;padding:9px 10px;border-radius:8px;text-align:left}
+.mi:hover{background:var(--bg)}
+.mi .ic{width:32px;height:32px;border-radius:8px;background:var(--wash);color:var(--accent-2);display:grid;place-items:center}
+.mi b{display:block;font-weight:500}.mi small{color:var(--ink-3);font-size:12px}
+.mh{font-size:11px;color:var(--ink-3);padding:8px 10px 4px;font-weight:500}
+
+/* content */
+.main{display:grid;grid-template-columns:212px 1fr;min-height:0}
+.side{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.seg{display:flex;margin:12px;background:var(--bg);border-radius:9px;padding:3px}
+.seg button{flex:1;height:28px;border-radius:7px;color:var(--ink-2);font-weight:500;font-size:12.5px}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(60,40,20,.12)}
+.thumbs{overflow:auto;padding:4px 0 16px;display:flex;flex-direction:column;align-items:center;gap:14px}
+.thumb{display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer}
+.tp{width:104px;height:134px;background:#fff;border-radius:4px;padding:14px 12px;display:flex;flex-direction:column;gap:6px;box-shadow:0 1px 3px rgba(60,40,20,.18);outline:2px solid transparent;outline-offset:3px;transition:outline-color .15s}
+.tp i{height:3px;background:#E6E1DA;border-radius:2px}.tp i:nth-child(3n){width:70%}
+.thumb span{font-size:11.5px;color:var(--ink-3)}
+.thumb.on .tp{outline-color:var(--accent)}.thumb.on span{color:var(--accent-2);font-weight:600}
+.canvas{background:var(--canvas);overflow:auto;position:relative;display:flex;justify-content:center;padding:70px 0 40px}
+.canvas .pdf-page{box-shadow:0 2px 4px rgba(60,40,20,.08),0 20px 50px -18px rgba(60,40,20,.35);border-radius:2px}
+
+/* contextual options for the active tool, floating at the top of the canvas */
+.ctx{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:#fff;border-radius:12px;height:44px;display:flex;align-items:center;gap:10px;padding:0 8px 0 14px;
+  box-shadow:0 8px 28px -10px rgba(60,40,20,.35),0 0 0 1px var(--line);z-index:5;white-space:nowrap;animation:ctxin .2s ease-out}
+@keyframes ctxin{from{opacity:0;transform:translate(-50%,-6px)}}
+.ctx .lbl{font-weight:600;font-size:12.5px;display:flex;align-items:center;gap:6px;color:var(--accent-2)}
+.ctx .lbl .i{width:16px;height:16px}
+.sw{width:22px;height:22px;border-radius:50%;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.sw.on{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--ink)}
+.ctx select,.ctx .chip{height:30px;border-radius:8px;border:1px solid var(--line);background:var(--bar);padding:0 10px;font:inherit;color:var(--ink-2);display:flex;align-items:center;gap:6px}
+.ctx .hint{color:var(--ink-3);font-size:12px}
+.ctx .ib{width:30px;height:30px}
+
+/* status bar */
+.status{display:flex;align-items:center;gap:14px;padding:0 14px;color:var(--ink-2);font-size:12px;border-top:1px solid var(--line);background:var(--bar)}
+.status .ok{display:flex;align-items:center;gap:6px}.status .ok::before{content:'';width:7px;height:7px;border-radius:50%;background:#5E9E6E}
+.pager{display:flex;align-items:center;gap:4px;margin-left:auto}
+.pager .ib,.zoom .ib{width:26px;height:26px;border-radius:7px}
+.pager .ib svg,.zoom .ib svg{width:15px;height:15px}
+.pager input{width:34px;height:24px;text-align:center;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff}
+.zoom{display:flex;align-items:center;gap:2px}
+.zoom b{font-weight:500;width:46px;text-align:center;color:var(--ink)}
+.vm{display:flex;gap:2px}
+.vm .ib.on{background:var(--wash);color:var(--accent-2)}
+.tag{position:fixed;left:24px;top:16px;font:500 12px Geist;color:#6b5f52}
+</style>
+</head>
+<body>
+<div class="tag">1 / 3 - Warm Studio: one calm toolbar, options appear only for the active tool</div>
+<div class="win">
+  <div class="title">
+    <div class="logo"><b data-i="crop"></b>Scalpel</div>
+    <div class="tabs" id="tabs">
+      <div class="tab on"><span data-i="file"></span><span>Lease agreement 2027.pdf</span><i class="dot" title="Unsaved changes"></i><button class="x" data-i="x"></button></div>
+      <div class="tab"><span data-i="file"></span><span>Invoice_0412.pdf</span><button class="x" data-i="x"></button></div>
+      <div class="tab"><span data-i="file"></span><span>School permission form.pdf</span><button class="x" data-i="x"></button></div>
+      <button class="newtab" data-i="plus" title="Open a file"></button>
+    </div>
+    <div class="cmd"><span data-i="search"></span>Search text or find a command<kbd>Ctrl K</kbd></div>
+    <div class="wc"><button data-i="minus"></button><button data-i="single"></button><button data-i="x"></button></div>
+  </div>
+
+  <div class="bar">
+    <button class="ib" data-i="open" title="Open"></button>
+    <button class="ib" data-i="print" title="Print"></button>
+    <div class="sep"></div>
+    <button class="ib" data-i="undo" title="Undo"></button>
+    <button class="ib" data-i="redo" title="Redo"></button>
+
+    <div class="tools" id="tools">
+      <button class="tool on" data-t="select" data-i="pointer">Select</button>
+      <button class="tool" data-t="text" data-i="text">Text</button>
+      <button class="tool" data-t="highlight" data-i="highlight">Highlight</button>
+      <button class="tool" data-t="draw" data-i="draw">Draw</button>
+      <button class="tool" data-t="note" data-i="note">Note</button>
+      <button class="tool" data-t="sign" data-i="sign">Sign</button>
+      <button class="tool" data-t="pages" data-i="pages">Pages</button>
+    </div>
+
+    <div class="menu-wrap">
+      <button class="btn" id="moreBtn" data-i="sparkle">More tools<svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="menu" id="menu">
+        <div class="mh">Document tools</div>
+        <button class="mi"><span class="ic" data-i="compress"></span><span><b>Make it smaller</b><small>Compress images for email</small></span></button>
+        <button class="mi"><span class="ic" data-i="ocr"></span><span><b>Recognize text (OCR)</b><small>Make a scan searchable</small></span></button>
+        <button class="mi"><span class="ic" data-i="lock"></span><span><b>Protect with password</b><small>Lock opening or editing</small></span></button>
+        <button class="mi"><span class="ic" data-i="hash"></span><span><b>Number the pages</b><small>Page or Bates numbers</small></span></button>
+        <button class="mi"><span class="ic" data-i="redact"></span><span><b>Black out text</b><small>Redact for good</small></span></button>
+      </div>
+    </div>
+    <button class="btn primary" data-i="save">Save</button>
+  </div>
+
+  <div class="main">
+    <aside class="side">
+      <div class="seg" id="seg"><button class="on">Pages</button><button>Outline</button><button>Notes</button></div>
+      <div class="thumbs" id="thumbs"></div>
+    </aside>
+    <section class="canvas" id="canvas">
+      <div class="ctx" id="ctx"></div>
+      <div id="page"></div>
+    </section>
+  </div>
+
+  <div class="status">
+    <span class="ok">All changes kept locally</span>
+    <span>6 pages · 1.4 MB</span>
+    <div class="pager"><button class="ib" data-i="chevron" style="transform:rotate(90deg)"></button><input value="2"><span>of 6</span><button class="ib" data-i="chevron" style="transform:rotate(-90deg)"></button></div>
+    <div class="sep"></div>
+    <div class="vm" id="vm"><button class="ib on" data-i="single" title="Single page"></button><button class="ib" data-i="two" title="Two pages"></button><button class="ib" data-i="grid" title="Grid"></button></div>
+    <div class="sep"></div>
+    <div class="zoom"><button class="ib" data-i="minus"></button><b id="z">100%</b><button class="ib" data-i="plus"></button><button class="ib" data-i="fit" title="Fit width"></button></div>
+  </div>
+</div>
+
+<script>
+document.head.insertAdjacentHTML('beforeend', `<style>${pageCss}</style>`);
+const A = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+document.getElementById('page').innerHTML = samplePage(A);
+document.getElementById('thumbs').innerHTML = [1,2,3,4,5,6].map(n => thumb(n, n === 2)).join('');
+
+const swatches = c => c.map((x,i)=>`<span class="sw ${i?'':'on'}" style="background:${x}"></span>`).join('');
+const CTX = {
+  select:   ['pointer','Select','<span class="hint">Click text to copy it, or click a mark to move or delete it</span>'],
+  text:     ['text','Add text', `<div class="chip">Geist</div><div class="chip">12 pt</div><button class="ib" style="font-weight:700">B</button><button class="ib" style="font-style:italic">I</button>${swatches(['#2B2622','#D4613A','#2F6FDB'])}`],
+  highlight:['highlight','Highlight', `${swatches(['#F5C542','#7BD389','#7AB8F5','#F49AC1'])}<span class="hint">Drag across text</span>`],
+  draw:     ['draw','Draw', `${swatches(['#2B2622','#D4613A','#2F6FDB'])}<div class="chip">Thin</div><button class="ib" data-i2="eraser"></button>`],
+  note:     ['note','Sticky note','<span class="hint">Click anywhere on the page to leave a note</span>'],
+  sign:     ['sign','Sign', '<div class="chip">My signature</div><div class="chip">Initials</div><div class="chip">Date</div><button class="ib" data-i2="plus"></button>'],
+  pages:    ['pages','Pages', '<div class="chip">Insert</div><div class="chip">Merge files</div><div class="chip">Extract</div><button class="ib" data-i2="rotate"></button><button class="ib" data-i2="trash"></button>']
+};
+function setTool(t){
+  document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('on', b.dataset.t===t));
+  const [ic,l,body] = CTX[t], ctx = document.getElementById('ctx');
+  ctx.innerHTML = `<span class="lbl">${icon(ic)}${l}</span>${body}`;
+  ctx.querySelectorAll('[data-i2]').forEach(e=>e.innerHTML=icon(e.dataset.i2));
+  ctx.querySelectorAll('.sw').forEach(s=>s.onclick=()=>{ctx.querySelectorAll('.sw').forEach(o=>o.classList.remove('on'));s.classList.add('on')});
+  ctx.style.animation='none'; ctx.offsetHeight; ctx.style.animation='';
+}
+document.getElementById('tools').onclick = e => { const b=e.target.closest('.tool'); if(b) setTool(b.dataset.t); };
+setTool('select');
+
+const menu = document.getElementById('menu');
+document.getElementById('moreBtn').onclick = e => { e.stopPropagation(); menu.classList.toggle('open'); };
+document.onclick = () => menu.classList.remove('open');
+document.getElementById('tabs').onclick = e => { const t=e.target.closest('.tab'); if(t){document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===t));} };
+document.getElementById('seg').onclick = e => { if(e.target.tagName==='BUTTON') document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',b===e.target)); };
+document.getElementById('thumbs').onclick = e => { const t=e.target.closest('.thumb'); if(t) document.querySelectorAll('.thumb').forEach(x=>x.classList.toggle('on',x===t)); };
+document.getElementById('vm').onclick = e => { const b=e.target.closest('.ib'); if(b) document.querySelectorAll('#vm .ib').forEach(x=>x.classList.toggle('on',x===b)); };
+</script>
+</body>
+</html>

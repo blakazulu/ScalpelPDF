@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scalpel redesign 3 - Task Home</title>
+<script src="shared.js"></script>
+<style>
+:root{
+  --bg:#F5F2EC; --rail:#EDE8DF; --card:#FFFFFF; --canvas:#E6E1D8;
+  --line:#E2DBCF; --ink:#22262A; --ink-2:#5E6468; --ink-3:#979A99;
+  --accent:#1F8A70; --accent-2:#176B57; --wash:#E3F2EC; --hover:#E5DFD4;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Geist,'Segoe UI',sans-serif;font-size:13.5px;color:var(--ink);background:#C9C2B6;display:grid;place-items:center;min-height:100vh;padding:24px;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.win{width:1320px;height:840px;border-radius:14px;overflow:hidden;background:var(--bg);display:grid;grid-template-columns:236px 1fr;
+  box-shadow:0 40px 100px -30px rgba(50,40,20,.5),0 0 0 1px rgba(50,40,20,.12)}
+.ib{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:var(--ink-2)}
+.ib:hover{background:var(--hover);color:var(--ink)}
+
+/* task rail */
+.rail{background:var(--rail);display:flex;flex-direction:column;padding:14px 12px;gap:2px;border-right:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;padding:4px 8px 18px}
+.brand b{width:28px;height:28px;border-radius:9px;background:var(--accent);color:#fff;display:grid;place-items:center}
+.brand b svg{width:16px;height:16px;stroke-width:2.2}
+.rh{font-size:11.5px;color:var(--ink-3);font-weight:500;padding:14px 10px 6px}
+.task{display:flex;align-items:center;gap:11px;height:40px;padding:0 10px;border-radius:10px;color:var(--ink-2);font-weight:500;text-align:left;transition:background .12s,color .12s}
+.task:hover{background:var(--hover);color:var(--ink)}
+.task.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(50,40,20,.1)}
+.task .tic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:rgba(255,255,255,.55);color:var(--ink-2)}
+.task.on .tic{background:var(--wash);color:var(--accent-2)}
+.task .tic svg{width:17px;height:17px}
+.railfoot{margin-top:auto;display:flex;gap:2px;padding-top:12px;border-top:1px solid var(--line)}
+
+/* right side */
+.right{display:grid;grid-template-rows:48px minmax(0,1fr);min-width:0;min-height:0}
+.top{display:flex;align-items:flex-end;gap:4px;padding-left:10px;border-bottom:1px solid var(--line);background:var(--bg)}
+.tab{height:38px;display:flex;align-items:center;gap:8px;padding:0 10px 0 14px;border-radius:10px 10px 0 0;color:var(--ink-2);font-weight:500;white-space:nowrap;position:relative;top:1px}
+.tab:hover{background:var(--hover)}
+.tab.on{background:var(--card);color:var(--ink);border:1px solid var(--line);border-bottom-color:var(--card)}
+.tab .i{width:15px;height:15px}
+.tab .x{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;opacity:.5}.tab .x:hover{opacity:1;background:var(--hover)}
+.tab .x svg{width:12px;height:12px}
+.tab .dot{width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.grow{flex:1}
+.wc{display:flex;align-self:stretch}
+.wc button{width:46px;display:grid;place-items:center;color:var(--ink-2)}.wc button:hover{background:var(--hover)}
+.wc button:last-child:hover{background:#D9534F;color:#fff}.wc svg{width:14px;height:14px}
+
+.view{display:none;min-height:0}.view.on{display:grid}
+
+/* document view: canvas + guided task panel */
+.docview{grid-template-columns:1fr 300px;grid-template-rows:minmax(0,1fr);background:var(--card)}
+.docbar{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:2px;background:var(--card);border-radius:12px;padding:4px;box-shadow:0 6px 20px -8px rgba(50,40,20,.3),0 0 0 1px var(--line);z-index:4}
+.docbar .ib{width:32px;height:32px}.docbar .ib svg{width:17px;height:17px}
+.docbar b{font-weight:500;padding:0 8px;color:var(--ink-2);font-size:12.5px}
+.docbar .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+.canvas{background:var(--canvas);overflow:auto;display:flex;justify-content:center;padding:72px 0 40px;position:relative}
+.canvas .pdf-page{box-shadow:0 2px 6px rgba(50,40,20,.08),0 24px 54px -20px rgba(50,40,20,.35)}
+.guide{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;animation:gin .22s ease-out}
+@keyframes gin{from{opacity:0;transform:translateX(10px)}}
+.gh{padding:20px 20px 14px}
+.gh small{color:var(--accent-2);font-weight:600;font-size:11.5px;letter-spacing:.02em}
+.gh h2{font-size:19px;font-weight:600;margin:4px 0 6px;letter-spacing:-.01em}
+.gh p{color:var(--ink-2);line-height:1.5}
+.steps{padding:0 20px;display:flex;flex-direction:column;gap:10px;overflow:auto}
+.step{display:flex;gap:12px;padding:12px;border-radius:12px;border:1px solid var(--line);cursor:pointer;transition:border-color .12s,background .12s}
+.step:hover{border-color:#CFC6B8}
+.step.on{border-color:var(--accent);background:var(--wash)}
+.step .n{width:24px;height:24px;border-radius:50%;background:var(--rail);display:grid;place-items:center;font-size:12px;font-weight:600;color:var(--ink-2);flex:none}
+.step.on .n{background:var(--accent);color:#fff}
+.step.done .n{background:var(--accent);color:#fff}
+.step b{display:block;font-weight:500;margin-bottom:2px}
+.step span{color:var(--ink-3);font-size:12.5px;line-height:1.4}
+.gfoot{margin-top:auto;padding:16px 20px;border-top:1px solid var(--line);display:flex;gap:8px}
+.btn{height:40px;padding:0 16px;border-radius:11px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:500;border:1px solid var(--line);flex:1}
+.btn:hover{background:var(--bg)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}.btn.primary:hover{background:var(--accent-2)}
+.btn .i{width:17px;height:17px}
+
+/* home view */
+.home{overflow:auto;background:var(--bg);padding:40px 56px;align-content:start;gap:28px}
+.home h1{font-size:26px;font-weight:600;letter-spacing:-.02em}
+.home h1+p{color:var(--ink-2);margin-top:4px}
+.drop{border:2px dashed #CFC6B8;border-radius:18px;background:var(--card);height:150px;display:flex;align-items:center;justify-content:center;gap:18px;color:var(--ink-2)}
+.drop .big{width:54px;height:54px;border-radius:16px;background:var(--wash);color:var(--accent-2);display:grid;place-items:center}
+.drop .big svg{width:26px;height:26px}
+.drop b{display:block;color:var(--ink);font-size:15px;font-weight:600;margin-bottom:2px}
+.drop .btn{flex:none;margin-left:20px}
+.sh{font-weight:600;font-size:14px;margin-bottom:12px}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.qc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;text-align:left;transition:transform .15s ease-out,box-shadow .15s ease-out}
+.qc:hover{transform:translateY(-2px);box-shadow:0 10px 24px -14px rgba(50,40,20,.4)}
+.qc .tic{width:36px;height:36px;border-radius:10px;background:var(--wash);color:var(--accent-2);display:grid;place-items:center;margin-bottom:12px}
+.qc b{display:block;font-weight:600;margin-bottom:3px}.qc span{color:var(--ink-3);font-size:12.5px}
+.recent{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+.rc{cursor:pointer}
+.rc .rp{height:150px;background:var(--card);border-radius:10px;border:1px solid var(--line);padding:16px 14px;display:flex;flex-direction:column;gap:7px;transition:border-color .15s}
+.rc:hover .rp{border-color:var(--accent)}
+.rc .rp i{height:4px;background:#EDE8E0;border-radius:2px}.rc .rp i:nth-child(3n){width:60%}
+.rc b{display:block;font-weight:500;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc span{color:var(--ink-3);font-size:12px}
+.tag{position:fixed;left:24px;top:16px;font:500 12px Geist;color:#5b5348}
+</style>
+</head>
+<body>
+<div class="tag">3 / 3 - Task Home: start from what you want to do, the app walks you through it</div>
+<div class="win">
+  <nav class="rail" id="rail">
+    <div class="brand"><b data-i="crop"></b>Scalpel</div>
+    <button class="task" data-k="home"><span class="tic" data-i="home"></span>Home</button>
+    <div class="rh">Work on this document</div>
+    <button class="task" data-k="read"><span class="tic" data-i="search"></span>Read and search</button>
+    <button class="task" data-k="markup"><span class="tic" data-i="highlight"></span>Mark up</button>
+    <button class="task on" data-k="sign"><span class="tic" data-i="sign"></span>Fill and sign</button>
+    <button class="task" data-k="pages"><span class="tic" data-i="pages"></span>Organize pages</button>
+    <div class="rh">Before you send it</div>
+    <button class="task" data-k="protect"><span class="tic" data-i="lock"></span>Protect and black out</button>
+    <button class="task" data-k="shrink"><span class="tic" data-i="compress"></span>Make it smaller</button>
+    <button class="task" data-k="ocr"><span class="tic" data-i="ocr"></span>Text from a scan (OCR)</button>
+    <div class="railfoot"><button class="ib" data-i="settings" title="Settings"></button><button class="ib" data-i="sun" title="Theme"></button><button class="ib" data-i="sparkle" title="What's new"></button></div>
+  </nav>
+
+  <div class="right">
+    <div class="top" id="tabs">
+      <div class="tab on"><span data-i="file"></span>Lease agreement 2027.pdf<i class="dot"></i><button class="x" data-i="x"></button></div>
+      <div class="tab"><span data-i="file"></span>Invoice_0412.pdf<button class="x" data-i="x"></button></div>
+      <button class="ib" data-i="plus" style="margin-bottom:4px"></button>
+      <div class="grow"></div>
+      <div class="wc"><button data-i="minus"></button><button data-i="single"></button><button data-i="x"></button></div>
+    </div>
+
+    <div class="view docview on" id="docview">
+      <div class="canvas">
+        <div class="docbar">
+          <button class="ib" data-i="undo"></button><button class="ib" data-i="redo"></button><div class="sep"></div>
+          <button class="ib" data-i="minus"></button><b>100%</b><button class="ib" data-i="plus"></button><div class="sep"></div>
+          <b>Page 2 of 6</b><div class="sep"></div>
+          <button class="ib" data-i="print"></button><button class="ib" data-i="save"></button>
+        </div>
+        <div id="page"></div>
+      </div>
+      <aside class="guide" id="guide"></aside>
+    </div>
+
+    <div class="view home" id="home">
+      <div><h1>Good afternoon</h1><p>Open a PDF, or pick up where you left off. Nothing leaves this computer.</p></div>
+      <div class="drop"><span class="big" data-i="open"></span><div><b>Drop a PDF here</b>or several, to open each in its own tab</div><button class="btn primary" data-i="open">Choose files</button></div>
+      <div><div class="sh">Quick tasks</div>
+        <div class="quick">
+          <button class="qc"><span class="tic" data-i="sign"></span><b>Sign a document</b><span>Add your signature and date</span></button>
+          <button class="qc"><span class="tic" data-i="merge"></span><b>Combine files</b><span>Merge several PDFs into one</span></button>
+          <button class="qc"><span class="tic" data-i="compress"></span><b>Shrink for email</b><span>Make the file smaller</span></button>
+          <button class="qc"><span class="tic" data-i="lock"></span><b>Add a password</b><span>Keep it private</span></button>
+        </div></div>
+      <div><div class="sh">Recent</div>
+        <div class="recent">
+          <div class="rc"><div class="rp"><i></i><i></i><i></i><i></i><i></i><i></i></div><b>Lease agreement 2027.pdf</b><span>Today, 14:02</span></div>
+          <div class="rc"><div class="rp"><i></i><i></i><i></i><i></i></div><b>Invoice_0412.pdf</b><span>Today, 09:40</span></div>
+          <div class="rc"><div class="rp"><i></i><i></i><i></i><i></i><i></i></div><b>School permission form.pdf</b><span>Yesterday</span></div>
+          <div class="rc"><div class="rp"><i></i><i></i><i></i></div><b>Tax return 2025 - scan.pdf</b><span>Nov 28</span></div>
+          <div class="rc"><div class="rp"><i></i><i></i><i></i><i></i><i></i><i></i></div><b>Car insurance policy.pdf</b><span>Nov 21</span></div>
+        </div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.head.insertAdjacentHTML('beforeend', `<style>${pageCss}</style>`);
+const A = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+document.getElementById('page').innerHTML = samplePage(A);
+
+const G = {
+  read:['Read and search','Find words, jump between sections, and change how pages are laid out.',[['Search the text','Ctrl F works too'],['Outline','Jump to a section'],['Page layout','Single, two pages or grid']],'Search','search'],
+  markup:['Mark up','Highlight, write, draw or leave notes. Everything can be moved or removed until you save.',[['Highlight','Drag across text'],['Add text','Click where it should go'],['Draw','Freehand with mouse or pen'],['Sticky note','Leave a comment']],'Start highlighting','highlight'],
+  sign:['Fill and sign','Three steps. Your signature is stored only on this computer.',[['Fill in the fields','2 fields found on page 1'],['Place your signature','Click "Sign here" on page 2'],['Add the date','Optional, next to the signature']],'Place signature','sign'],
+  pages:['Organize pages','Reorder, rotate, delete, or bring in pages from another file.',[['Reorder','Drag pages in the grid'],['Insert or merge','Add another PDF'],['Extract','Save some pages as a new file']],'Show all pages','grid'],
+  protect:['Protect and black out','Hide private details for good, and lock the file.',[['Black out text','Removed, not just covered'],['Remove hidden info','Author, edit history'],['Add a password','To open or to edit']],'Choose what to hide','redact'],
+  shrink:['Make it smaller','Good for email attachments. Now 1.4 MB.',[['Small','About 0.4 MB, fine on screen'],['Balanced','About 0.8 MB, good for print'],['Light touch','About 1.1 MB']],'Compress','compress'],
+  ocr:['Make a scan searchable','Turns a scanned page into text you can search and copy.',[['Language','English'],['Pages','All 6 pages']],'Recognize text','ocr']
+};
+function setTask(k){
+  document.querySelectorAll('.task').forEach(t=>t.classList.toggle('on',t.dataset.k===k));
+  document.getElementById('home').classList.toggle('on',k==='home');
+  document.getElementById('docview').classList.toggle('on',k!=='home');
+  if(k==='home') return;
+  const [t,p,steps,cta,ic]=G[k];
+  const g=document.getElementById('guide');
+  g.innerHTML=`<div class="gh"><small>${k==='sign'?'STEP 2 OF 3':'LEASE AGREEMENT 2027'}</small><h2>${t}</h2><p>${p}</p></div>
+    <div class="steps">${steps.map((s,i)=>`<div class="step ${k==='sign'&&i===0?'done':''} ${k==='sign'?(i===1?'on':''):(i===0?'on':'')}"><span class="n">${k==='sign'&&i===0?icon('check'):i+1}</span><div><b>${s[0]}</b><span>${s[1]}</span></div></div>`).join('')}</div>
+    <div class="gfoot"><button class="btn primary">${icon(ic)}${cta}</button></div>`;
+  g.querySelectorAll('.step').forEach(s=>s.onclick=()=>{g.querySelectorAll('.step').forEach(o=>o.classList.remove('on'));s.classList.add('on')});
+  g.style.animation='none'; g.offsetHeight; g.style.animation='';
+}
+document.getElementById('rail').onclick=e=>{const t=e.target.closest('.task'); if(t) setTask(t.dataset.k);};
+document.getElementById('tabs').onclick=e=>{const t=e.target.closest('.tab'); if(t) document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===t));};
+setTask('sign');
+</script>
+</body>
+</html>

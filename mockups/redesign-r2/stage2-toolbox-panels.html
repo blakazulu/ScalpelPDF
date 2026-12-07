@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scalpel Stage 2 - Read, Mark up, Organize panels</title>
+<script src="shared.js"></script>
+<style>
+:root{
+  --bg:#F5F2EC; --rail:#EDE8DF; --card:#FFFFFF; --canvas:#E6E1D8;
+  --line:#E2DBCF; --ink:#22262A; --ink-2:#5E6468; --ink-3:#656868;
+  --accent:#1C8069; --accent-2:#176B57; --wash:#E3F2EC; --hover:#E5DFD4; --danger:#B3261E;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Geist,'Segoe UI',sans-serif;font-size:13.5px;color:var(--ink);background:#C9C2B6;min-height:100vh;padding:64px 24px 24px;display:grid;place-items:center;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input{cursor:text}
+.bar{position:fixed;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:16px;align-items:center;background:#fff;border-radius:12px;padding:6px 8px;box-shadow:0 6px 20px -8px rgba(50,40,20,.35);z-index:9}
+.seg{display:flex;background:var(--rail);border-radius:9px;padding:3px}
+.seg button{padding:6px 12px;border-radius:7px;font-weight:500;color:var(--ink-2)}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(50,40,20,.12)}
+.bar small{color:var(--ink-3);font-weight:500}
+.win{width:1320px;height:820px;border-radius:14px;overflow:hidden;background:var(--bg);display:grid;grid-template-columns:236px 1fr;box-shadow:0 40px 100px -30px rgba(50,40,20,.5),0 0 0 1px rgba(50,40,20,.12)}
+.ib{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:var(--ink-2)}
+.ib:hover{background:var(--hover);color:var(--ink)}
+.rail{background:var(--rail);display:flex;flex-direction:column;padding:14px 12px;gap:2px;border-right:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;padding:4px 8px 18px}
+.brand b{width:28px;height:28px;border-radius:9px;background:var(--accent);color:#fff;display:grid;place-items:center}
+.rh{font-size:11.5px;color:var(--ink-3);font-weight:500;padding:14px 10px 6px}
+.task{display:flex;align-items:center;gap:11px;height:40px;padding:0 10px;border-radius:10px;color:var(--ink-2);font-weight:500;text-align:left}
+.task:hover{background:var(--hover);color:var(--ink)}
+.task.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(50,40,20,.1)}
+.task .tic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:rgba(255,255,255,.55)}
+.task.on .tic{background:var(--wash);color:var(--accent-2)}
+.right{display:grid;grid-template-rows:48px minmax(0,1fr);min-width:0;min-height:0}
+.top{display:flex;align-items:flex-end;padding-left:10px;border-bottom:1px solid var(--line)}
+.tab{height:38px;display:flex;align-items:center;gap:8px;padding:0 14px;border-radius:10px 10px 0 0;background:var(--card);border:1px solid var(--line);border-bottom-color:var(--card);font-weight:500;position:relative;top:1px}
+.doc{display:grid;grid-template-columns:1fr 300px;min-height:0;background:var(--card)}
+.canvas{background:var(--canvas);overflow:hidden;display:flex;justify-content:center;padding:72px 0 40px;position:relative}
+.docbar{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:2px;background:var(--card);border-radius:12px;padding:4px;box-shadow:0 6px 20px -8px rgba(50,40,20,.3),0 0 0 1px var(--line);z-index:4}
+.docbar b{font-weight:500;padding:0 8px;color:var(--ink-2);font-size:12.5px}
+.docbar .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+.canvas .pdf-page{box-shadow:0 2px 6px rgba(50,40,20,.08),0 24px 54px -20px rgba(50,40,20,.35);transform-origin:top center;transition:transform .25s ease-out}
+/* search hits on the page */
+.hit{background:#FFE58F;box-shadow:0 0 0 2px #FFE58F}
+.hit.cur{background:#F5B700;box-shadow:0 0 0 2px #F5B700}
+/* organize grid */
+.grid{display:grid;grid-template-columns:repeat(4,150px);gap:22px;align-content:start;padding-top:8px}
+.gp{display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer}
+.gp .pg{width:150px;height:194px;background:#fff;border-radius:4px;box-shadow:0 2px 8px rgba(50,40,20,.15);padding:18px 16px;display:flex;flex-direction:column;gap:7px;outline:3px solid transparent;outline-offset:3px;transition:outline-color .12s}
+.gp .pg i{height:4px;background:#E9E4DB;border-radius:2px}.gp .pg i:nth-child(3n){width:60%}.gp .pg i:first-child{height:7px;width:70%;background:#D8D2C7}
+.gp.sel .pg{outline-color:var(--accent)}
+.gp span{font-size:12px;color:var(--ink-2);font-weight:500}
+.gp.sel span{color:var(--accent-2)}
+/* panel */
+.guide{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.gh{padding:20px 20px 12px}
+.gh small{color:var(--accent-2);font-weight:600;font-size:11.5px;letter-spacing:.02em}
+.gh h2{font-size:19px;font-weight:600;margin:4px 0 6px;letter-spacing:-.01em}
+.gh p{color:var(--ink-2);line-height:1.5}
+.body{padding:0 16px 16px;overflow:auto;display:flex;flex-direction:column;gap:8px;min-height:0}
+.body>*{flex:none}
+.foot{margin-top:auto;padding:14px 20px;border-top:1px solid var(--line);color:var(--ink-3);font-size:12px;line-height:1.45;display:flex;gap:8px}
+/* option A: toolbox list, the chosen tool opens in place */
+.tool{border:1px solid var(--line);border-radius:12px;overflow:hidden;transition:border-color .12s}
+.tool>.th{display:flex;align-items:center;gap:11px;width:100%;padding:10px 12px;text-align:left}
+.tool>.th:hover{background:var(--bg)}
+.tool .ti{width:30px;height:30px;border-radius:8px;background:var(--rail);display:grid;place-items:center;color:var(--ink-2);flex:none}
+.tool .tt b{display:block;font-weight:500}.tool .tt span{color:var(--ink-3);font-size:12px}
+.tool .kb{margin-left:auto;font-size:11px;color:var(--ink-3);border:1px solid var(--line);border-radius:5px;padding:1px 6px}
+.tool.on{border-color:var(--accent)}
+.tool.on>.th{background:var(--wash)}
+.tool.on .ti{background:var(--accent);color:#fff}
+.tool .tb{display:none;padding:12px;border-top:1px solid var(--line);flex-direction:column;gap:12px}
+.tool.on .tb{display:flex}
+.tool.danger .ti{color:var(--danger)}
+/* option B: icon strip, options below */
+.strip{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:0 16px 4px}
+.strip button{height:58px;border-radius:11px;border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11.5px;font-weight:500;color:var(--ink-2)}
+.strip button:hover{background:var(--bg)}
+.strip button.on{border-color:var(--accent);background:var(--wash);color:var(--accent-2)}
+.strip button.danger{color:var(--danger)}
+.opts{margin:8px 16px 0;padding:14px;border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;gap:12px}
+.opts h4{font-size:13.5px;font-weight:600}
+/* shared controls */
+.lbl{font-size:12px;color:var(--ink-2);font-weight:500;margin-bottom:6px}
+.sw{display:flex;gap:8px}.sw i{width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12);cursor:pointer}
+.sw i.on{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--accent)}
+.sl{display:flex;align-items:center;gap:10px}.sl .t{flex:1;height:4px;border-radius:2px;background:var(--line);position:relative}
+.sl .t::before{content:'';position:absolute;left:0;top:0;bottom:0;width:var(--v);background:var(--accent);border-radius:2px}
+.sl .t::after{content:'';position:absolute;left:var(--v);top:50%;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px var(--accent);transform:translate(-50%,-50%)}
+.sl b{font-weight:500;font-size:12px;width:38px;text-align:right;color:var(--ink-2)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{height:30px;padding:0 11px;border-radius:8px;border:1px solid var(--line);display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;color:var(--ink-2)}
+.chip:hover{background:var(--bg)}.chip.on{border-color:var(--accent);background:var(--wash);color:var(--accent-2)}
+.chip .i{width:15px;height:15px}
+.inp{height:36px;border:1px solid var(--line);border-radius:9px;display:flex;align-items:center;gap:8px;padding:0 10px;background:#fff}
+.inp:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--wash)}
+.inp input{flex:1;outline:none;min-width:0}
+.inp small{color:var(--ink-3);font-size:12px;white-space:nowrap}
+.btn{height:36px;padding:0 14px;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:7px;font-weight:500;border:1px solid var(--line)}
+.btn:hover{background:var(--bg)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}.btn.primary:hover{background:var(--accent-2)}
+.btn.danger{color:var(--danger);border-color:#E7C2BF}.btn.danger:hover{background:#FBEDEC}
+.btn.dangerf{background:var(--danger);border-color:var(--danger);color:#fff}
+.row{display:flex;gap:6px}.row .btn{flex:1}
+.hits{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.hits button{display:flex;gap:10px;padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);font-size:12.5px;line-height:1.4}
+.hits button:last-child{border-bottom:0}.hits button:hover{background:var(--bg)}
+.hits button.on{background:var(--wash)}
+.hits em{font-style:normal;font-weight:600;background:#FFE58F;border-radius:2px;padding:0 1px}
+.hits .pn{color:var(--ink-3);font-size:11.5px;white-space:nowrap;width:42px;flex:none;padding-top:1px}
+.tree{display:flex;flex-direction:column;font-size:12.5px}
+.tree button{text-align:left;padding:6px 8px;border-radius:7px;display:flex;gap:6px;align-items:center}
+.tree button:hover{background:var(--bg)}.tree .on{background:var(--wash);color:var(--accent-2);font-weight:500}
+.tree .s{padding-left:26px;color:var(--ink-2)}
+.tree .pn{margin-left:auto;color:var(--ink-3);font-size:11.5px}
+.note{border:1px solid #EBD98F;background:#FFFBEA;border-radius:10px;padding:10px;font-size:12.5px;line-height:1.45;display:flex;flex-direction:column;gap:6px}
+.note .who{display:flex;justify-content:space-between;color:#6b5a14;font-size:11.5px;font-weight:500}
+.note .act{display:flex;gap:4px}.note .act .ib{width:26px;height:26px}
+.selbar{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--wash);border-radius:10px;color:var(--accent-2);font-weight:500}
+.selbar .btn{margin-left:auto;height:28px;font-size:12px;padding:0 10px;background:#fff}
+.confirm{border:1px solid #E7C2BF;background:#FBEDEC;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;font-size:12.5px;line-height:1.45;color:#6E1A15}
+.subh{font-size:11.5px;color:var(--ink-3);font-weight:600;letter-spacing:.03em;text-transform:uppercase;padding:6px 4px 0}
+.act{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;text-align:left;width:100%}
+.act:hover{background:var(--bg)}
+.act .ti{width:28px;height:28px;border-radius:8px;background:var(--rail);display:grid;place-items:center;color:var(--ink-2);flex:none}
+.act b{font-weight:500;display:block}.act span{font-size:12px;color:var(--ink-3)}
+.act.danger .ti{color:var(--danger)}.act.danger b{color:var(--danger)}
+.tag{position:fixed;left:24px;bottom:12px;font:500 12px Geist;color:#5b5348;max-width:760px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="seg" id="taskSeg"><button data-t="read">Read and search</button><button data-t="markup" class="on">Mark up</button><button data-t="organize">Organize pages</button></div>
+  <div class="seg" id="optSeg"><button data-o="A" class="on">A: Toolbox list</button><button data-o="B">B: Icon strip</button></div>
+  <small>Click tools in the panel to try them</small>
+</div>
+
+<div class="win">
+  <nav class="rail" id="rail">
+    <div class="brand"><b data-i="crop"></b>Scalpel</div>
+    <button class="task"><span class="tic" data-i="home"></span>Home</button>
+    <div class="rh">Work on this document</div>
+    <button class="task" data-t="read"><span class="tic" data-i="search"></span>Read and search</button>
+    <button class="task" data-t="markup"><span class="tic" data-i="highlight"></span>Mark up</button>
+    <button class="task"><span class="tic" data-i="sign"></span>Fill and sign</button>
+    <button class="task" data-t="organize"><span class="tic" data-i="pages"></span>Organize pages</button>
+    <div class="rh">Before you send it</div>
+    <button class="task"><span class="tic" data-i="lock"></span>Protect and black out</button>
+    <button class="task"><span class="tic" data-i="compress"></span>Make it smaller</button>
+    <button class="task"><span class="tic" data-i="ocr"></span>Text from a scan (OCR)</button>
+  </nav>
+  <div class="right">
+    <div class="top"><div class="tab"><span data-i="file"></span>Lease agreement 2027.pdf</div></div>
+    <div class="doc">
+      <div class="canvas" id="canvas"></div>
+      <aside class="guide" id="guide"></aside>
+    </div>
+  </div>
+</div>
+<div class="tag" id="tag"></div>
+
+<script>
+document.head.insertAdjacentHTML('beforeend', `<style>${pageCss}</style>`);
+const A = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+let task='markup', opt='A', cur={read:'search', markup:'highlight', organize:null}, rot=0, confirmClear=false, confirmDel=false;
+const docbar = `<div class="docbar"><button class="ib" data-i="undo"></button><button class="ib" data-i="redo"></button><div class="sep"></div><button class="ib" data-i="minus"></button><b>100%</b><button class="ib" data-i="plus"></button><div class="sep"></div><b>Page 2 of 6</b><div class="sep"></div><button class="ib" data-i="print"></button><button class="ib" data-i="save"></button></div>`;
+const sw = (on=0) => `<div class="sw">${['#F7D560','#8FD18A','#7CC3F0','#F4A3B5','#222'].map((c,i)=>`<i style="background:${c}" class="${i===on?'on':''}"></i>`).join('')}</div>`;
+const sl = (l,v,t) => `<div><div class="lbl">${l}</div><div class="sl"><div class="t" style="--v:${v}%"></div><b>${t}</b></div></div>`;
+const chips = (items, on=0) => `<div class="chips">${items.map((x,i)=>`<button class="chip ${i===on?'on':''}">${x[1]?icon(x[1]):''}${x[0]}</button>`).join('')}</div>`;
+
+const TASKS = {
+  read: { t:'Read and search', p:'Find words, jump between sections and choose how pages are shown. Nothing here changes the file.',
+    tools:[
+      ['search','Search','Find words in the document','search','Ctrl F', () => `
+        <div class="inp">${icon('search')}<input value="deposit"><small>3 of 5</small></div>
+        <div class="chips"><button class="chip">Match case</button><button class="chip">Whole words</button></div>
+        <div class="hits">
+          <button><span class="pn">Page 2</span><span>A security <em>deposit</em> of $4,300.00 shall be paid</span></button>
+          <button><span class="pn">Page 2</span><span>The <em>deposit</em> will be returned within thirty</span></button>
+          <button class="on"><span class="pn">Page 4</span><span>may keep the <em>deposit</em> for unpaid rent</span></button>
+          <button><span class="pn">Page 5</span><span>interest on the <em>deposit</em> is not owed</span></button>
+          <button><span class="pn">Page 6</span><span>Security <em>deposit</em> received by: ______</span></button>
+        </div>`],
+      ['outline','Outline','Jump to a section','outline','', () => `
+        <div class="tree">
+          <button>${icon('chevd')}1. Parties<span class="pn">1</span></button>
+          <button>${icon('chevd')}2. Property<span class="pn">1</span></button>
+          <button class="on">${icon('chevd')}4. Rent and Security Deposit<span class="pn">2</span></button>
+          <button class="s">4.1 Late fees<span class="pn">2</span></button>
+          <button class="s">4.2 Returning the deposit<span class="pn">3</span></button>
+          <button>${icon('chevr')}5. Term<span class="pn">2</span></button>
+          <button>${icon('chevr')}6. Utilities and Maintenance<span class="pn">2</span></button>
+        </div>`],
+      ['layout','Page layout','Single, scroll, two pages or grid','scroll','', () => `
+        ${chips([['Single','single'],['Scroll','scroll'],['Two pages','twopage'],['Grid','grid']],1)}
+        <div><div class="lbl">Fit</div>${chips([['Width','fitw'],['Whole page','single'],['Actual size','']],0)}</div>`],
+      ['rotate','Rotate view','Turn pages on screen only','rotate','', () => `
+        <div class="row"><button class="btn" id="rl">${icon('rotl')}Left</button><button class="btn" id="rr">${icon('rotate')}Right</button></div>
+        <div style="color:var(--ink-3);font-size:12px;line-height:1.45">Only changes how you see it. To turn pages in the file itself, use Organize pages.</div>`],
+    ]},
+  markup: { t:'Mark up', p:'Highlight, write, draw or leave notes. Everything can be moved or removed until you save.',
+    tools:[
+      ['highlight','Highlight','Drag across text','highlight','H', () => `<div><div class="lbl">Color</div>${sw(0)}</div>${sl('Opacity',40,'40%')}`],
+      ['text','Add text','Click where it should go','text','T', () => `<div><div class="lbl">Color</div>${sw(4)}</div>${sl('Size',30,'12 pt')}`],
+      ['draw','Draw','Freehand with mouse or pen','draw','D', () => `<div><div class="lbl">Color</div>${sw(2)}</div>${sl('Thickness',20,'3 px')}${sl('Opacity',100,'100%')}`],
+      ['line','Line or arrow','Shift keeps it straight','line','L', () => `${chips([['Line',''],['Arrow','']],1)}<div><div class="lbl">Color</div>${sw(4)}</div>${sl('Thickness',20,'3 px')}`],
+      ['image','Picture','Place a logo or photo','image','', () => `<button class="btn">${icon('open')}Choose a picture</button><div style="color:var(--ink-3);font-size:12px">Then click on the page to place it. Drag the corners to resize.</div>`],
+      ['comments','Comments','3 notes in this document','note','', () => `
+        <div class="note"><div class="who"><span>Dana, page 2</span><span>Dec 3</span></div>Check if the parking spot is included<div class="act"><button class="ib" data-i="reply"></button><button class="ib" data-i="text"></button><button class="ib" data-i="trash"></button></div></div>
+        <div class="note"><div class="who"><span>You, page 4</span><span>Dec 4</span></div>Ask about early end fee</div>
+        <button class="btn">${icon('plus')}Add a comment</button>`],
+      ['measure','Measure','Distances and areas','measure','', () => `${chips([['Distance',''],['Area',''],['Perimeter','']],0)}<div class="inp"><small>Scale</small><input value="1 cm = 1 m"></div><div style="color:var(--ink-3);font-size:12px">Click two points on the page.</div>`],
+      ['clear','Clear all marks','Removes your unsaved marks','eraser','', () => confirmClear
+        ? `<div class="confirm"><b>Remove all 7 marks you added?</b>This only removes marks you have not saved yet. You can undo it.<div class="row"><button class="btn" id="cc">Keep them</button><button class="btn dangerf">Remove all</button></div></div>`
+        : `<button class="btn danger" id="cl">${icon('eraser')}Remove all 7 marks</button>`, true],
+    ]},
+  organize: { t:'Organize pages', p:'Pick pages in the grid, then choose what to do with them. Changes the document; your original file is untouched until you save.' },
+};
+
+function renderCanvas(){
+  const c=document.getElementById('canvas');
+  if(task==='organize'){
+    c.innerHTML = docbar + `<div class="grid">${[1,2,3,4,5,6].map(n=>`<div class="gp ${n===2||n===3?'sel':''}"><div class="pg">${'<i></i>'.repeat(n%2?9:7)}</div><span>${n}</span></div>`).join('')}</div>`;
+  } else {
+    let page = samplePage(A);
+    if(task==='read' && cur.read==='search') page = page.replace('A security deposit','A security <span class="hit cur">deposit</span>').replace('The deposit will','The <span class="hit">deposit</span> will');
+    c.innerHTML = docbar + `<div id="page" style="transform:rotate(${rot}deg)">${page}</div>`;
+  }
+  c.querySelectorAll('[data-i]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.i)));
+}
+
+function organizePanel(){
+  return `<div class="selbar">${icon('check')}2 pages selected<button class="btn">Select all</button></div>
+    <div class="subh">Arrange</div>
+    <div class="row"><button class="btn">${icon('up')}Earlier</button><button class="btn">${icon('down')}Later</button></div>
+    <div class="row"><button class="btn">${icon('rotl')}Rotate left</button><button class="btn">${icon('rotate')}Rotate right</button></div>
+    ${confirmDel
+      ? `<div class="confirm"><b>Delete pages 2 and 3?</b>You can undo this, and your original file is untouched until you save.<div class="row"><button class="btn" id="dk">Keep</button><button class="btn dangerf">Delete 2 pages</button></div></div>`
+      : `<button class="btn danger" id="dl">${icon('trash')}Delete 2 pages</button>`}
+    <div class="subh">Add or take out</div>
+    <button class="act"><span class="ti">${icon('insert')}</span><div><b>Insert a blank page</b><span>After page 3</span></div></button>
+    <button class="act"><span class="ti">${icon('merge')}</span><div><b>Add pages from another file</b><span>Choose a PDF to merge in</span></div></button>
+    <button class="act"><span class="ti">${icon('extract')}</span><div><b>Save selected pages as a new file</b><span>The pages stay here too</span></div></button>
+    <div class="subh">Fix the page</div>
+    <button class="act"><span class="ti">${icon('crop')}</span><div><b>Crop</b><span>Trim the edges</span></div></button>
+    <button class="act"><span class="ti">${icon('straighten')}</span><div><b>Straighten a photo of a page</b><span>Drag the four corners</span></div></button>
+    <button class="act"><span class="ti">${icon('transform')}</span><div><b>Resize, scale or flip</b><span>For all or some pages</span></div></button>`;
+}
+
+function render(){
+  document.querySelectorAll('#taskSeg button').forEach(b=>b.classList.toggle('on',b.dataset.t===task));
+  document.querySelectorAll('#optSeg button').forEach(b=>b.classList.toggle('on',b.dataset.o===opt));
+  document.getElementById('optSeg').style.opacity = task==='organize' ? .4 : 1;
+  document.querySelectorAll('.task').forEach(b=>b.classList.toggle('on',b.dataset.t===task));
+  renderCanvas();
+  const T=TASKS[task], g=document.getElementById('guide');
+  let body='';
+  if(task==='organize') body = `<div class="body">${organizePanel()}</div>`;
+  else if(opt==='A') body = `<div class="body">${T.tools.map(([id,t,s,ic,kb,f,danger])=>`
+      <div class="tool ${cur[task]===id?'on':''} ${danger?'danger':''}" data-id="${id}">
+        <button class="th"><span class="ti">${icon(ic)}</span><span class="tt"><b>${t}</b><span>${s}</span></span>${kb?`<span class="kb">${kb}</span>`:''}</button>
+        <div class="tb">${cur[task]===id?f():''}</div></div>`).join('')}</div>`;
+  else { const sel=T.tools.find(x=>x[0]===cur[task])||T.tools[0];
+    body = `<div class="strip">${T.tools.map(([id,t,s,ic,kb,f,danger])=>`<button data-id="${id}" class="${cur[task]===id?'on':''} ${danger?'danger':''}" title="${s}">${icon(ic)}${t.split(' ')[0]}</button>`).join('')}</div>
+      <div class="body" style="padding-top:0"><div class="opts" style="margin:8px 0 0"><h4>${sel[1]}</h4><div style="color:var(--ink-3);font-size:12px;margin-top:-8px">${sel[2]}${sel[4]?` (${sel[4]})`:''}</div>${sel[5]()}</div></div>`; }
+  g.innerHTML = `<div class="gh"><small>LEASE AGREEMENT 2027</small><h2>${T.t}</h2><p>${T.p}</p></div>${body}
+    <div class="foot">${icon('info')}<span>${task==='read'?'Ctrl F searches from anywhere.':task==='markup'?'Esc puts the tool down. Your marks are saved into the PDF when you save.':'Tip: drag pages in the grid to reorder them.'}</span></div>`;
+  g.querySelectorAll('[data-i]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.i)));
+  g.querySelectorAll('.tool .th, .strip button').forEach(b=>b.onclick=()=>{const id=b.closest('[data-id]').dataset.id; cur[task]=id; confirmClear=false; render();});
+  const on=(id,f)=>{const e=document.getElementById(id); if(e) e.onclick=f;};
+  on('cl',()=>{confirmClear=true;render();}); on('cc',()=>{confirmClear=false;render();});
+  on('dl',()=>{confirmDel=true;render();}); on('dk',()=>{confirmDel=false;render();});
+  on('rl',()=>{rot-=90;render();}); on('rr',()=>{rot+=90;render();});
+  document.getElementById('tag').textContent = task==='organize'
+    ? 'Organize pages: opens the grid, the panel acts on the pages you pick. Delete asks inside the panel, not in a popup. The same layout for options A and B.'
+    : opt==='A' ? 'Option A, toolbox list: every tool is a row with a one-line hint and its key. The chosen tool opens in place with its options; one is open at a time.'
+                : 'Option B, icon strip: all tools as a compact grid of icons at the top; the chosen tool\'s options sit in one card below. Denser, less reading.';
+}
+document.getElementById('taskSeg').onclick=e=>{const b=e.target.closest('button'); if(b){task=b.dataset.t; render();}};
+document.getElementById('optSeg').onclick=e=>{const b=e.target.closest('button'); if(b && task!=='organize'){opt=b.dataset.o; render();}};
+document.getElementById('rail').onclick=e=>{const b=e.target.closest('.task'); if(b&&b.dataset.t){task=b.dataset.t; render();}};
+document.addEventListener('DOMContentLoaded', render);
+</script>
+</body>
+</html>
