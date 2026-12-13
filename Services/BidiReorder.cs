@@ -35,11 +35,61 @@ namespace Scalpel.Services
         public static string JoinWordsLogical(IReadOnlyList<(string Text, double Left)> words)
         {
             if (words is null || words.Count == 0) return "";
+            try { return string.Join(" ", OrderWordsLogical(words).Select(w => w.Text)); }
+            catch { return string.Join(" ", words.Select(w => w.Text)); }
+        }
+
+        /// <summary>
+        /// The words of <see cref="JoinWordsLogical"/> in logical order, each with the index it had in
+        /// <paramref name="words"/> and its logical text (an RTL word's letters put back in reading
+        /// order), so a caller can still tell which input word went where (the Read panel's search
+        /// snippet marks its match this way). Pure and defensive: never throws; on a failure the
+        /// words come back in their given order.
+        /// </summary>
+        public static List<(int Index, string Text)> OrderWordsLogical(IReadOnlyList<(string Text, double Left)> words)
+            => OrderWordsLogical(words, rtlBase: true);
+
+        /// <summary>
+        /// <see cref="OrderWordsLogical(IReadOnlyList{ValueTuple{string, double}})"/> with the line's
+        /// base direction given. With <paramref name="rtlBase"/> false (a mostly-English line holding
+        /// a Hebrew word or two) the words read left to right, and only each run of RTL words (with
+        /// any neutral or number words between them) is put back in reading order and its words'
+        /// letters reversed. A line without RTL text is always read left to right. Never throws.
+        /// </summary>
+        public static List<(int Index, string Text)> OrderWordsLogical(IReadOnlyList<(string Text, double Left)> words, bool rtlBase)
+        {
+            var result = new List<(int Index, string Text)>();
+            if (words is null || words.Count == 0) return result;
             try
             {
                 bool rtl = ContainsRtl(string.Concat(words.Select(w => w.Text)));
                 if (!rtl)
-                    return string.Join(" ", words.OrderBy(w => w.Left).Select(w => w.Text));
+                    return Enumerable.Range(0, words.Count).OrderBy(i => words[i].Left)
+                        .Select(i => (i, words[i].Text)).ToList();
+                if (!rtlBase)
+                {
+                    var asc = Enumerable.Range(0, words.Count).OrderBy(i => words[i].Left).ToList();
+                    for (int i = 0; i < asc.Count;)
+                    {
+                        if (!ContainsRtl(words[asc[i]].Text)) { result.Add((asc[i], words[asc[i]].Text)); i++; continue; }
+                        // The RTL run: from this RTL word to the last RTL word reached through
+                        // RTL, neutral or number words (no Latin letters in between).
+                        int end = i;
+                        for (int j = i + 1; j < asc.Count; j++)
+                        {
+                            string t = words[asc[j]].Text;
+                            if (ContainsRtl(t)) { end = j; continue; }
+                            if (HasLetter(t)) break;
+                        }
+                        for (int k = end; k >= i; k--)
+                        {
+                            string t = words[asc[k]].Text;
+                            result.Add((asc[k], IsStrongLtr(t) ? t : ReverseMirror(t)));
+                        }
+                        i = end + 1;
+                    }
+                    return result;
+                }
 
                 // Walking right-to-left is right for the RTL words, but a run of consecutive LTR
                 // words ("hello world" inside a Hebrew line) is laid out left-to-right as a block,
@@ -50,31 +100,32 @@ namespace Scalpel.Services
                 // A number that follows Hebrew (or starts the line) is its own level-2 run, so
                 // "שלום 12 34" is laid out as [34][12][שלום]: numbers only join a block once a word
                 // with a letter is in it (W7: digits after a Latin letter are Latin).
-                var desc = words.OrderByDescending(w => w.Left).Select(w => w.Text).ToList();
-                var output = new List<string>(desc.Count);
+                var desc = Enumerable.Range(0, words.Count).OrderByDescending(i => words[i].Left).ToList();
+                string TextOf(int index) => words[index].Text;
                 for (int i = 0; i < desc.Count;)
                 {
-                    if (!IsStrongLtr(desc[i])) { output.Add(ReverseMirror(desc[i])); i++; continue; }
+                    if (!IsStrongLtr(TextOf(desc[i]))) { result.Add((desc[i], ReverseMirror(TextOf(desc[i])))); i++; continue; }
                     int j = i;
-                    while (j < desc.Count && IsStrongLtr(desc[j])) j++;
+                    while (j < desc.Count && IsStrongLtr(TextOf(desc[j]))) j++;
                     // The stretch desc[i..j) read left to right (visual order), split into level-2
                     // runs: a word with a letter opens a run that takes every word after it; a
                     // number with no such run open is a run of its own. Runs are laid out in
                     // reverse, so they are emitted last-to-first.
-                    var visual = new List<string>();
+                    var visual = new List<int>();
                     for (int k = j - 1; k >= i; k--) visual.Add(desc[k]);
-                    var groups = new List<List<string>>();
-                    foreach (string w in visual)
+                    var groups = new List<List<int>>();
+                    foreach (int w in visual)
                     {
-                        if (groups.Count > 0 && HasLetter(groups[groups.Count - 1][0])) groups[groups.Count - 1].Add(w);
-                        else groups.Add(new List<string> { w });
+                        if (groups.Count > 0 && HasLetter(TextOf(groups[groups.Count - 1][0]))) groups[groups.Count - 1].Add(w);
+                        else groups.Add(new List<int> { w });
                     }
-                    for (int g = groups.Count - 1; g >= 0; g--) output.AddRange(groups[g]);
+                    for (int g = groups.Count - 1; g >= 0; g--)
+                        foreach (int w in groups[g]) result.Add((w, TextOf(w)));
                     i = j;
                 }
-                return string.Join(" ", output);
+                return result;
             }
-            catch { return string.Join(" ", words.Select(w => w.Text)); }
+            catch { return Enumerable.Range(0, words.Count).Select(i => (i, words[i].Text)).ToList(); }
         }
 
         /// <summary>A word with no RTL letters and at least one Latin-style letter or digit.</summary>
@@ -92,14 +143,37 @@ namespace Scalpel.Services
         }
 
         /// <summary>Visual word -> logical word: reverse the characters and un-mirror brackets
-        /// (the inverse of what <see cref="ToVisual"/> does to a level-1 run).</summary>
-        private static string ReverseMirror(string s)
+        /// (the inverse of what <see cref="ToVisual"/> does to a level-1 run). A run of Latin
+        /// letters or digits inside the word (with a single number separator such as '.' or '-'
+        /// between two of them, as W4/N1 keep it) is laid out left to right, so it keeps its own
+        /// order: the visual "2026-ב" reads "ב-2026", not "ב-6202".</summary>
+        internal static string ReverseMirror(string s)
         {
-            char[] a = s.ToCharArray();
-            System.Array.Reverse(a);
-            for (int i = 0; i < a.Length; i++) a[i] = Mirror(a[i]);
-            return new string(a);
+            if (string.IsNullOrEmpty(s)) return s ?? "";
+            // Units in visual order: an LTR run as one unit, every other character on its own.
+            var units = new List<string>();
+            int i = 0;
+            while (i < s.Length)
+            {
+                if (!IsLtrChar(s[i])) { units.Add(Mirror(s[i]).ToString()); i++; continue; }
+                int j = i + 1;
+                while (j < s.Length)
+                {
+                    if (IsLtrChar(s[j])) { j++; continue; }
+                    if (j + 1 < s.Length && IsInRunSeparator(s[j]) && IsLtrChar(s[j + 1])) { j += 2; continue; }
+                    break;
+                }
+                units.Add(s.Substring(i, j - i));
+                i = j;
+            }
+            units.Reverse();
+            return string.Concat(units);
         }
+
+        /// <summary>A letter or digit of a left-to-right script (Latin, Cyrillic, digits...).</summary>
+        private static bool IsLtrChar(char c) => char.IsLetterOrDigit(c) && !IsRtl(c);
+
+        private static bool IsInRunSeparator(char c) => c is '.' or ',' or ':' or '/' or '-' or '+';
 
         /// <summary>
         /// Logical -> visual (left-to-right glyph) order for an RTL paragraph, following the
@@ -218,7 +292,7 @@ namespace Scalpel.Services
         // RTL scripts: Hebrew (U+0590-05FF) + Hebrew presentation forms (U+FB1D-FB4F);
         // Arabic (U+0600-06FF), Arabic Supplement (U+0750-077F), and Arabic presentation
         // forms A (U+FB50-FDFF) and B (U+FE70-FEFF). Latin digits/letters are not RTL.
-        private static bool IsRtl(char c)
+        public static bool IsRtl(char c)
             => (c >= '\u0590' && c <= '\u05FF')
             || (c >= '\uFB1D' && c <= '\uFB4F')
             || (c >= '\u0600' && c <= '\u06FF')

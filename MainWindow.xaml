@@ -608,7 +608,7 @@
                                     </TextBox.Style>
                                 </TextBox>
                             <TextBlock x:Name="PageTotalLabel" DockPanel.Dock="Left"
-                                       Text="/ –" VerticalAlignment="Center"
+                                       Text="/ -" VerticalAlignment="Center"
                                        FontFamily="{DynamicResource FontUI}" FontSize="{DynamicResource FsSidebarLabel}"
                                        Typography.NumeralAlignment="Tabular"
                                        Foreground="{DynamicResource TextSecondary}"
@@ -837,6 +837,18 @@
                             </Grid>
                         </Border>
                     </ScrollViewer>
+
+                    <!-- Straighten's corner picker (MainWindow.Straighten.cs): while a pick is open it covers
+                         the canvas (the page grid underneath stays as it is) and shows the rendered page
+                         with its four handles. Opaque so the grid is hidden; pinned LeftToRight like the
+                         page above, because image coordinates never mirror. -->
+                    <Grid x:Name="StraightenOverlay" Panel.ZIndex="100" Visibility="Collapsed"
+                          FlowDirection="LeftToRight" Background="{DynamicResource CanvasBg}"
+                          AutomationProperties.AutomationId="StraightenOverlay">
+                        <ContentControl x:Name="StraightenPickerHost" Margin="24"
+                                        Focusable="False" IsTabStop="False"
+                                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+                    </Grid>
 
                     <!-- Tool pill: shown over the canvas while a tool is armed and the task panel is collapsed
                          (MainWindow.TaskRail.cs UpdateToolPill): the tool, its swatches, and (Task 9) the

@@ -26,11 +26,20 @@ namespace Scalpel
         // View Mode
         // ============================================================
 
-        private void SetViewMode(ViewMode mode)
+        /// <param name="userChoice">False for the Grid that Organize pages puts on while it is shown
+        /// (and the layout it puts back): that switch is neither remembered as the user's layout
+        /// nor counted as one. A real change (true) also cancels Organize's pending restore.</param>
+        private void SetViewMode(ViewMode mode, bool userChoice = true)
         {
             if (_viewMode == mode) return;
             _viewMode = mode;
-            App.SetSetting("ViewMode", mode.ToString());
+            if (userChoice)
+            {
+                _viewModeBeforeOrganize = null;   // the user picked this layout: leaving Organize keeps it
+                _s.OrganizeCropView = false;      // and putting the crop tool down does not go back to Grid
+                App.SetSetting("ViewMode", mode.ToString());
+            }
+            RefreshGridSelectionHighlight();   // the outlines show in Grid only
 
             bool isContinuous = mode == ViewMode.Continuous;
             _pageContentPanel.Visibility = isContinuous ? Visibility.Collapsed : Visibility.Visible;
@@ -82,11 +91,130 @@ namespace Scalpel
             }
         }
 
+        // ------------------------------------------------------------
+        // Rotate view (Read's "Rotate view" tool, MainWindow.ReadPanel.cs)
+        //
+        // A display-only turn of everything the pages host shows: a RotateTransform as the
+        // LayoutTransform of the Border around PageContentGrid (the zoom's ScaleTransform stays on
+        // PageContentGrid itself). Per document (DocumentSession.ViewRotation), 0 again whenever the
+        // pages are reloaded, never persisted and never written to the PDF. The canvas tools keep
+        // working unchanged because every one of them reads the mouse with e.GetPosition(canvas),
+        // which WPF maps through all the transforms above the canvas. What does depend on the screen
+        // axes is adjusted here: fitting (a sideways page's width is its height), the page rows of
+        // Two pages / Grid (they run down the screen when sideways), and Scroll's page tracking and
+        // jumps (measured on screen rather than from the unrotated slot offsets).
+        // ------------------------------------------------------------
+
+        /// <summary>The element whose LayoutTransform turns the view: the Border inside PagePreviewPanel.</summary>
+        private FrameworkElement? PagesRotationHost => _pageContentGrid.Parent as FrameworkElement;
+
+        /// <summary>True when the view is turned a quarter (pages lie on their side on screen).</summary>
+        private bool ViewSideways => _viewRotation is 90 or 270;
+
+        /// <summary>The viewport's extent along the direction the pages host lays a row out (its own
+        /// width, which is the screen's height when the view is sideways).</summary>
+        private double ViewportAcross() => ViewSideways ? PagePreviewPanel.ActualHeight : PagePreviewPanel.ActualWidth;
+
+        /// <summary>Puts the shown document's view rotation on the pages host.</summary>
+        private void ApplyViewRotationTransform()
+        {
+            try
+            {
+                if (PagesRotationHost is not { } host) return;
+                int deg = _doc is null ? 0 : _viewRotation;
+                if (deg == 0) host.ClearValue(FrameworkElement.LayoutTransformProperty);
+                else host.LayoutTransform = new RotateTransform(deg);
+            }
+            catch { }
+        }
+
+        /// <summary>
+        /// Turns the shown document's view to <paramref name="degrees"/> (any multiple of 90; kept in
+        /// 0..270), re-fits it and keeps the current page in view. Display only.
+        /// </summary>
+        private void SetViewRotation(int degrees)
+        {
+            int norm = ((int)Math.Round(degrees / 90.0) * 90 % 360 + 360) % 360;
+            _viewRotation = norm;
+            ApplyViewRotationTransform();
+            if (_doc is null) return;
+            int idx = Math.Max(0, PageList.SelectedIndex);
+            int gen = _sessionGeneration;
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() =>
+            {
+                if (IsStale(gen) || _doc is null) return;
+                // The fit and the page rows depend on which way the pages lie now.
+                if (_viewMode == ViewMode.Grid) ReapplyGridOrFit();
+                else if (_fitMode == FitMode.Width) FitToWidth();
+                else if (_fitMode == FitMode.Page) FitToPage();
+                else ApplyZoom();
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() =>
+                {
+                    if (IsStale(gen) || _doc is null) return;
+                    if (_viewMode == ViewMode.Continuous) ScrollContinuousToPage(idx);
+                    else if (_pageContentPanel.Children.Count > 0 && _pageContentPanel.Children[0] is FrameworkElement primary)
+                        ScrollPageElementToStart(primary);
+                }));
+            }));
+            Logger.Info("View", "view.rotate", "View rotated (display only)", new { degrees = norm });
+        }
+
+        /// <summary>
+        /// Scrolls the preview so <paramref name="element"/> (a page slot) starts at the top of the
+        /// viewport and is centred across it (or starts at its left edge when wider), measured on
+        /// screen, so it is right whichever way the view is turned.
+        /// </summary>
+        private void ScrollPageElementToStart(FrameworkElement element)
+        {
+            try
+            {
+                PagePreviewPanel.UpdateLayout();
+                var b = element.TransformToAncestor(PagePreviewPanel).TransformBounds(new Rect(element.RenderSize));
+                double vw = PagePreviewPanel.ViewportWidth;
+                double h = b.Width <= vw
+                    ? PagePreviewPanel.HorizontalOffset + b.Left - (vw - b.Width) / 2
+                    : PagePreviewPanel.HorizontalOffset + b.Left - 12;
+                double v = PagePreviewPanel.VerticalOffset + b.Top - 12;
+                PagePreviewPanel.ScrollToHorizontalOffset(Math.Max(0, h));
+                PagePreviewPanel.ScrollToVerticalOffset(Math.Max(0, v));
+            }
+            catch { /* not laid out yet or not in the tree: nothing to scroll to */ }
+        }
+
         private void ScrollContinuousToPage(int pageIndex)
         {
             if (pageIndex < 0 || pageIndex >= _continuousTops.Count) return;
+            if (_viewRotation != 0)
+            {
+                // Turned: the slot offsets are not screen offsets any more; measure on screen.
+                if (pageIndex < _continuousPanel.Children.Count && _continuousPanel.Children[pageIndex] is FrameworkElement slot)
+                    ScrollPageElementToStart(slot);
+                return;
+            }
             double target = _continuousTops[pageIndex] * _zoomLevel;
             PagePreviewPanel.ScrollToVerticalOffset(target);
+        }
+
+        /// <summary>Scroll view turned: the page whose slot centre is nearest the viewport centre, measured on screen.</summary>
+        private int NearestContinuousPageOnScreen()
+        {
+            var centre = new Point(PagePreviewPanel.ViewportWidth / 2, PagePreviewPanel.ViewportHeight / 2);
+            int nearest = 0;
+            double minDist = double.MaxValue;
+            for (int i = 0; i < _continuousPanel.Children.Count; i++)
+            {
+                try
+                {
+                    var slot = (FrameworkElement)_continuousPanel.Children[i];
+                    var b = slot.TransformToAncestor(PagePreviewPanel).TransformBounds(new Rect(slot.RenderSize));
+                    double dist = ViewSideways
+                        ? Math.Abs(b.Left + b.Width / 2 - centre.X)
+                        : Math.Abs(b.Top + b.Height / 2 - centre.Y);
+                    if (dist < minDist) { minDist = dist; nearest = i; }
+                }
+                catch { }
+            }
+            return nearest;
         }
 
         private void PagePreviewPanel_ScrollChanged(object sender, ScrollChangedEventArgs e)
@@ -98,17 +226,24 @@ namespace Scalpel
             if (!ReferenceEquals(e.OriginalSource, PagePreviewPanel)) return;
             if (_bindingSession) return;
 
-            double viewportCenter = (PagePreviewPanel.VerticalOffset + PagePreviewPanel.ViewportHeight * 0.5)
-                                    / Math.Max(0.01, _zoomLevel);
             int nearest = 0;
-            double minDist = double.MaxValue;
-            for (int i = 0; i < _continuousTops.Count; i++)
+            if (_viewRotation != 0)
             {
-                if (i >= _continuousPanel.Children.Count) break;
-                var slot = (FrameworkElement)_continuousPanel.Children[i];
-                double center = _continuousTops[i] + slot.Height * 0.5;
-                double dist   = Math.Abs(center - viewportCenter);
-                if (dist < minDist) { minDist = dist; nearest = i; }
+                nearest = NearestContinuousPageOnScreen();
+            }
+            else
+            {
+                double viewportCenter = (PagePreviewPanel.VerticalOffset + PagePreviewPanel.ViewportHeight * 0.5)
+                                        / Math.Max(0.01, _zoomLevel);
+                double minDist = double.MaxValue;
+                for (int i = 0; i < _continuousTops.Count; i++)
+                {
+                    if (i >= _continuousPanel.Children.Count) break;
+                    var slot = (FrameworkElement)_continuousPanel.Children[i];
+                    double center = _continuousTops[i] + slot.Height * 0.5;
+                    double dist   = Math.Abs(center - viewportCenter);
+                    if (dist < minDist) { minDist = dist; nearest = i; }
+                }
             }
 
             if (PageList.SelectedIndex != nearest)

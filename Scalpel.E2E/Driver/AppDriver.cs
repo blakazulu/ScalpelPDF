@@ -680,8 +680,8 @@ public sealed class AppDriver : IDisposable
     }
 
     /// <summary>
-    /// Shows rail task <paramref name="task"/> (its panel, or Home) and, for a wizard task, opens
-    /// the "More" list under the wizard, where the task's command rows live (collapsed by
+    /// Shows rail task <paramref name="task"/> (its panel, or Home) and, for a wizard or toolbox
+    /// task, opens the "More" list in the panel, where the task's command rows live (collapsed by
     /// default). Waits until the rail reports the task selected.
     /// </summary>
     public bool SelectTask(Surface task)
@@ -691,7 +691,10 @@ public sealed class AppDriver : IDisposable
         bool selected = false;
         for (int i = 0; i < 15 && !(selected = IsSelected(rail)); i++) System.Threading.Thread.Sleep(100);
         System.Threading.Thread.Sleep(200); // the panel is rebuilt on the same dispatcher pass; let UIA catch up
-        if (task is Surface.FillSign or Surface.Shrink) ExpandWizardMore();
+        // Wizard tasks and toolbox tasks (Read, Mark up, Organize since Stage 2) fold their command
+        // rows under "More"; a toolbox's tools themselves are always shown.
+        if (task is Surface.FillSign or Surface.Shrink or Surface.Read or Surface.MarkUp or Surface.Organize)
+            ExpandWizardMore();
         return selected;
     }
 
@@ -708,6 +711,21 @@ public sealed class AppDriver : IDisposable
         }
         catch { }
         System.Threading.Thread.Sleep(150);
+    }
+
+    /// <summary>
+    /// Selects the toolbox strip button <paramref name="toolAutomationId"/> (e.g. <c>Tool_Read_layout</c>)
+    /// when it is not selected already, so the panel shows that tool's content. The strip buttons are
+    /// toggles that also answer Invoke; clicking a selected panel tool keeps it selected, but an
+    /// arming tool (Highlight, Crop) would be put down, hence the check. Idempotent.
+    /// </summary>
+    public bool SelectTool(string toolAutomationId)
+    {
+        if (IsSelected(toolAutomationId)) return true;
+        bool clicked = Click(toolAutomationId);
+        for (int i = 0; i < 10 && clicked && !IsSelected(toolAutomationId); i++) System.Threading.Thread.Sleep(100);
+        System.Threading.Thread.Sleep(150); // the panel is redrawn with the tool's content; let UIA catch up
+        return clicked && IsSelected(toolAutomationId);
     }
 
     /// <summary>
@@ -913,12 +931,13 @@ public sealed class AppDriver : IDisposable
                         catch { }
                     }
 
-                    // Last resort: a physical Escape. It goes to whatever window has the keyboard,
-                    // and Escape in Scalpel's MAIN window closes the app (KeyboardShortcuts: with the
-                    // Select tool active a second Esc exits). Close()/Cancel usually take effect a
-                    // moment later, so pressing blind landed the key on the main window once the
-                    // dialog was gone and killed the run ("app crashed" at the first Tools menu
-                    // item). Only press it while this very window is still up and in front.
+                    // Last resort: a physical Escape. It goes to whatever window has the keyboard.
+                    // Escape in Scalpel's MAIN window used to close the app (a second Esc with the
+                    // Select tool active); since Stage 2 it never does, but it still puts an armed
+                    // tool down and leaves full screen. Close()/Cancel usually take effect a moment
+                    // later, so pressing blind landed the key on the main window once the dialog was
+                    // gone (it once killed the run). Only press it while this very window is still up
+                    // and in front.
                     if (StillOpen(h))
                     {
                         try
@@ -1201,6 +1220,51 @@ public sealed class AppDriver : IDisposable
     }
 
     /// <summary>
+    /// Presses the left button at one point of the page and releases it at another (fractions of
+    /// the on-screen part of the page image, like <see cref="ClickCanvas"/>), moving in small
+    /// steps so the canvas sees a real drag: how a highlight or a line is drawn. Call it inside
+    /// <see cref="WithForeground"/>. False when the page could not be located.
+    /// </summary>
+    public bool DragCanvas(double fromX, double fromY, double toX, double toY)
+    {
+        FocusMainWindow();
+        System.Threading.Thread.Sleep(200);
+        try
+        {
+            var scrollEl = MainWindow.FindFirstDescendant(
+                cf => cf.ByAutomationId("PagePreviewPanel").Or(cf.ByName("PagePreviewPanel")));
+            if (scrollEl == null) return false;
+            var pageImage = scrollEl.FindFirstDescendant(
+                cf => cf.ByAutomationId("PageImage").Or(cf.ByName("PageImage")))
+                ?? scrollEl.FindFirstDescendant(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Image));
+            var r = pageImage?.BoundingRectangle ?? scrollEl.BoundingRectangle;
+            var visible = System.Drawing.Rectangle.Intersect(r, scrollEl.BoundingRectangle);
+            if (visible.Width > 20 && visible.Height > 20) r = visible;
+
+            int x0 = (int)(r.X + r.Width * fromX), y0 = (int)(r.Y + r.Height * fromY);
+            int x1 = (int)(r.X + r.Width * toX), y1 = (int)(r.Y + r.Height * toY);
+            Console.WriteLine($"[AppDriver.DragCanvas] ({x0},{y0}) -> ({x1},{y1})");
+            Mouse.MoveTo(x0, y0);
+            System.Threading.Thread.Sleep(100);
+            Mouse.Down(MouseButton.Left);
+            const int steps = 12;
+            for (int i = 1; i <= steps; i++)
+            {
+                Mouse.Position = new System.Drawing.Point(x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps);
+                System.Threading.Thread.Sleep(25);
+            }
+            Mouse.Up(MouseButton.Left);
+            System.Threading.Thread.Sleep(250);
+            return true;
+        }
+        catch
+        {
+            try { Mouse.Up(MouseButton.Left); } catch { }
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Find the first unnamed Edit (TextBox) control in the main window's UIA tree.
     /// The annotation TextBox created by PlaceTextBox has no AutomationId (unlike the
     /// PageJumpBox and PART_EditableTextBox controls which are named). Returns null if
@@ -1329,6 +1393,33 @@ public sealed class AppDriver : IDisposable
             return el.Name;
         }
         catch { return null; }
+    }
+
+    /// <summary>
+    /// Sets the text of a named TextBox (e.g. Read's <c>Search_Box</c>) through the UIA Value
+    /// pattern: foreground-independent, and it raises the box's TextChanged like typing does.
+    /// False when the control is absent or has no Value pattern.
+    /// </summary>
+    public bool SetValue(string automationId, string text)
+    {
+        var el = Find(automationId);
+        if (el == null) return false;
+        try
+        {
+            if (!el.Patterns.Value.IsSupported) return false;
+            el.Patterns.Value.Pattern.SetValue(text);
+            return true;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>True when the control is in the tree and has the keyboard focus.</summary>
+    public bool HasFocus(string automationId)
+    {
+        var el = Find(automationId);
+        if (el == null) return false;
+        try { return el.Properties.HasKeyboardFocus.ValueOrDefault; }
+        catch { return false; }
     }
 
     /// <summary>

@@ -100,11 +100,22 @@ namespace Scalpel
             var selected = PageList.SelectedItems;
             if (selected.Count == 0) return;
             if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)) return;
+            var indices = new List<int>();
+            foreach (PageThumbnailVm vm in selected) indices.Add(vm.PageIndex);
+            DoRotatePages(indices, delta);
+        }
+
+        /// <summary>
+        /// Turns <paramref name="indices"/> (0-based) by <paramref name="delta"/> degrees in the working
+        /// copy, carrying their unsaved annotations through the turn (shared by the context menu, the
+        /// Rotate More row and the Organize pages panel; the caller checks the Modify permission).
+        /// True when it ran.
+        /// </summary>
+        private bool DoRotatePages(IReadOnlyList<int> indices, int delta)
+        {
+            if (_doc is null || indices.Count == 0) return false;
             try
             {
-                var indices = new List<int>();
-                foreach (PageThumbnailVm vm in selected) indices.Add(vm.PageIndex);
-
                 // Snapshot each rotated page's render size BEFORE the turn: the annotations on it
                 // are positioned against that frame and have to be carried through the rotation.
                 // Without this the reload below discarded every unsaved annotation on the page.
@@ -142,15 +153,24 @@ namespace Scalpel
                 }
                 PageList.SelectedIndex = Math.Min(restoreIdx, PageList.Items.Count - 1);
                 // After a rotation the page aspect ratio changes; always fit-to-page so the
-                // full rotated page is visible regardless of the previous zoom level.
-                FitToPage();
-                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, (Action)FitToPage);
+                // full rotated page is visible regardless of the previous zoom level. The page grid
+                // keeps its column fit instead (FitToPage there would blow it up to one page per row).
+                FitAfterRotate();
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, (Action)FitAfterRotate);
                 SetStatus(string.Format(Loc("Str_Rotated"), indices.Count));
+                return true;
             }
             catch (Exception ex)
             {
                 ScalpelDialog.Show(this, string.Format(Loc("Str_RotateFailed"), ex.Message), Loc("Str_Dlg_AppTitle"), MessageBoxButton.OK, MessageBoxImage.Error);
+                return false;
             }
+        }
+
+        private void FitAfterRotate()
+        {
+            if (_viewMode == ViewMode.Grid) ReapplyGridOrFit();
+            else FitToPage();
         }
 
         private static MenuItem MakeMenuItem(string header, RoutedEventHandler click, string? gesture = null)

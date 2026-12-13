@@ -50,9 +50,52 @@ namespace Scalpel
         // Keyboard shortcuts
         // ============================================================
 
+        /// <summary>
+        /// True when the focused element is a control in the task panel that uses
+        /// <paramref name="e"/>'s key itself: Space on any panel control (presses a button or a
+        /// link, ticks a box, picks a card, opens a combo box) and the arrow keys in a combo box,
+        /// list or slider. The window then leaves the key alone instead of starting space-to-pan or
+        /// turning the page. The canvas, and the panel's own focus hosts, keep both as before.
+        /// </summary>
+        private bool PanelControlOwnsKey(KeyEventArgs e)
+        {
+            if (Keyboard.Modifiers != ModifierKeys.None) return false;
+            bool space = e.Key == Key.Space;
+            bool arrow = e.Key is Key.Up or Key.Down or Key.Left or Key.Right;
+            if (!space && !arrow) return false;
+            try
+            {
+                if (Keyboard.FocusedElement is not DependencyObject focused) return false;
+                // A focused text element (a Hyperlink) is a control of its own: judged where it sits.
+                bool textElement = focused is ContentElement;
+                while (focused is ContentElement && LogicalTreeHelper.GetParent(focused) is { } up) focused = up;
+                // An item of an open combo box drop-down lives in a popup, outside the panel's
+                // visual tree: it counts as its combo box.
+                DependencyObject anchor = focused is ComboBoxItem item
+                    && ItemsControl.ItemsControlFromItemContainer(item) is { } owner ? owner : focused;
+                if (anchor is not Visual || !IsDescendantOf(anchor, WizardPanelHost)) return false;
+
+                if (space) return textElement || anchor is Control and not ScrollViewer;
+                for (var cur = anchor; cur is not null && !ReferenceEquals(cur, WizardPanelHost); cur = VisualTreeHelper.GetParent(cur))
+                    if (cur is System.Windows.Controls.Primitives.Selector or System.Windows.Controls.Primitives.RangeBase)
+                        return true;
+                return false;
+            }
+            catch { return false; }
+        }
+
         protected override void OnPreviewKeyDown(KeyEventArgs e)
         {
             base.OnPreviewKeyDown(e);
+
+            // A toolbox button with the focus owns the arrow keys, Enter and Space (the window would
+            // otherwise turn them into page moves and space-to-pan). MainWindow.Toolbox.cs.
+            if (HandleToolboxKey(e)) return;
+            // Read's search results and outline tree own their arrow keys too (MainWindow.ReadPanel.cs).
+            if (HandleReadPanelKey(e)) return;
+            // Every other control in the task panel keeps the keys it uses itself (left unhandled,
+            // so the control still gets them): no space-to-pan or page move from there.
+            if (PanelControlOwnsKey(e)) return;
 
             // While a TextBox has focus (typewriter tool or a fillable form field), typing and the
             // standard text-editing chords stay inside the field - but application shortcuts such
@@ -101,7 +144,7 @@ namespace Scalpel
             }
             else if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
             {
-                ToggleSearchBar();
+                ShowReadSearch();   // Read with its search tool, the box focused (MainWindow.ReadPanel.cs)
                 e.Handled = true;
             }
             else if (e.Key == Key.Enter && _currentTool == EditTool.Crop && _cropConfirmBar is not null)
@@ -122,11 +165,6 @@ namespace Scalpel
             else if (e.Key == Key.Escape && ShortcutOverlay.Visibility == Visibility.Visible)
             {
                 ShortcutOverlay.Visibility = Visibility.Collapsed;
-                e.Handled = true;
-            }
-            else if (e.Key == Key.Escape && _searchBar is not null && _searchBar.Visibility == Visibility.Visible)
-            {
-                CloseSearchBar();
                 e.Handled = true;
             }
             // Matched by the character the key TYPES, not its position: on a German keyboard "?"
@@ -286,7 +324,8 @@ namespace Scalpel
             }
             else if (e.Key == Key.F3)
             {
-                if (_searchBar is null || _searchBar.Visibility != Visibility.Visible) ToggleSearchBar();
+                // As before: with the search not on screen F3 opens it, then it steps through the matches.
+                if (_searchBox is null) ShowReadSearch();
                 else if (Keyboard.Modifiers == ModifierKeys.Shift) SearchPrevResult();
                 else SearchNextResult();
                 e.Handled = true;
@@ -354,17 +393,17 @@ namespace Scalpel
             }
             else if (e.Key == Key.Escape)
             {
+                // Esc steps down and never closes the window: it leaves full screen, else puts a
+                // tool other than Select down (the toolbox deselects it). With nothing to step down
+                // from it is left unhandled, so the focused control or popup still gets its Esc.
                 if (_fullScreen) { ApplyFullScreen(false); e.Handled = true; return; }
-                // Esc steps down rather than straight out: first it returns to the Select tool
-                // (the convention every large viewer uses), and only a second Esc closes the app.
+                // An open Straighten corner pick is cancelled (the document is left as it was).
+                if (_straightenPick is not null) { CancelStraightenPick(_s); e.Handled = true; return; }
                 if (_currentTool != EditTool.Select)
                 {
                     SetTool(EditTool.Select);   // the current task stays (ruling R10)
                     e.Handled = true;
-                    return;
                 }
-                Close();
-                e.Handled = true;
             }
             else if (e.Key == Key.Space && !_spaceHeld)
             {

@@ -199,11 +199,7 @@ namespace Scalpel
         private Rectangle? _selectRect;
         private string? _selectedText;
 
-        // Search
-        private Border? _searchBar;
-        private TextBox? _searchBox;
-        private TextBlock? _searchStatus;
-        private readonly List<Rect> _searchHighlights = [];
+        // Search: Read's search tool in the task panel (MainWindow.Search.cs, MainWindow.ReadPanel.cs)
 
         // Signatures
         private readonly SignatureStore _signatureStore = new();

@@ -134,58 +134,82 @@ namespace Scalpel
             }
         }
 
-        private void LoadOutlines()
+        /// <summary>One outline (bookmark) entry: its title, its page (-1: none) and its children.</summary>
+        private sealed record OutlineNode(string Title, int PageIndex, List<OutlineNode> Children);
+
+        /// <summary>
+        /// The outline of <paramref name="doc"/> as a tree (empty when it has none or it cannot be
+        /// read). Shared by the sidebar's Outlines tab and Read's Outline tool (MainWindow.ReadPanel.cs).
+        /// </summary>
+        private List<OutlineNode> ReadOutlineNodes(PdfDocument? doc)
         {
-            _outlinesFitted = false;   // triggers auto-fit on next tab switch
-            OutlineTree.Items.Clear();
+            var nodes = new List<OutlineNode>();
+            if (doc is null) return nodes;
             try
             {
                 // Only touch Outlines when the Catalog already has one. Reading doc.Outlines
                 // on a bookmark-less PDF makes PdfSharpCore create an empty outline object it
                 // then never serialises - the saved file gets a dangling xref entry and
                 // PdfSharpCore cannot reopen its own output (see Services/PdfSaveGuard.cs).
-                bool hasOutlines = _doc?.Internals.Catalog.Elements.ContainsKey("/Outlines") == true;
-                var outlines = hasOutlines ? _doc!.Outlines : null;
-                if (outlines is null || outlines.Count == 0)
-                {
-                    SidebarOutlinesTab.IsEnabled = false;
-                    return;
-                }
-                SidebarOutlinesTab.IsEnabled = true;
-                AddOutlineItems(OutlineTree.Items, outlines);
+                if (!doc.Internals.Catalog.Elements.ContainsKey("/Outlines")) return nodes;
+                var outlines = doc.Outlines;
+                if (outlines is null || outlines.Count == 0) return nodes;
+                AddOutlineNodes(nodes, doc, outlines);
             }
             catch
             {
-                // Malformed outline — show a placeholder and don't crash
-                SidebarOutlinesTab.IsEnabled = false;
+                // Malformed outline: show none rather than crash.
+                nodes.Clear();
             }
+            return nodes;
         }
 
-        private void AddOutlineItems(ItemCollection target, PdfSharpCore.Pdf.PdfOutlineCollection outlines)
+        private void AddOutlineNodes(List<OutlineNode> target, PdfDocument doc, PdfSharpCore.Pdf.PdfOutlineCollection outlines)
         {
             foreach (PdfSharpCore.Pdf.PdfOutline outline in outlines)
             {
-                int pageIdx = GetOutlinePageIndex(outline);
+                var children = new List<OutlineNode>();
+                if (outline.Outlines is not null && outline.Outlines.Count > 0)
+                    AddOutlineNodes(children, doc, outline.Outlines);
+                string title = string.IsNullOrEmpty(outline.Title) ? Loc("Str_Outline_Untitled") : outline.Title;
+                target.Add(new OutlineNode(title, GetOutlinePageIndex(doc, outline), children));
+            }
+        }
+
+        private void LoadOutlines()
+        {
+            _outlinesFitted = false;   // triggers auto-fit on next tab switch
+            OutlineTree.Items.Clear();
+            var nodes = ReadOutlineNodes(_doc);
+            SidebarOutlinesTab.IsEnabled = nodes.Count > 0;
+            AddOutlineItems(OutlineTree.Items, nodes, null);
+        }
+
+        /// <summary>Adds <paramref name="nodes"/> as TreeViewItems (Tag = page index), optionally recoloured.</summary>
+        private void AddOutlineItems(ItemCollection target, List<OutlineNode> nodes, string? foregroundKey)
+        {
+            foreach (var node in nodes)
+            {
                 var item = new TreeViewItem
                 {
-                    Header = string.IsNullOrEmpty(outline.Title) ? "(untitled)" : outline.Title,
+                    Header = node.Title,
                     IsExpanded = true,
-                    Tag = pageIdx,
-                    ToolTip = pageIdx >= 0 ? string.Format(Loc("Str_PageN"), pageIdx + 1) : null,
+                    Tag = node.PageIndex,
+                    ToolTip = node.PageIndex >= 0 ? string.Format(Loc("Str_PageN"), node.PageIndex + 1) : null,
                     Style = (Style)FindResource("OutlineItemStyle")
                 };
-                if (outline.Outlines is not null && outline.Outlines.Count > 0)
-                    AddOutlineItems(item.Items, outline.Outlines);
+                if (foregroundKey is not null) item.SetResourceReference(Control.ForegroundProperty, foregroundKey);
+                if (node.Children.Count > 0) AddOutlineItems(item.Items, node.Children, foregroundKey);
                 target.Add(item);
             }
         }
 
-        private int GetOutlinePageIndex(PdfSharpCore.Pdf.PdfOutline outline)
+        private static int GetOutlinePageIndex(PdfDocument doc, PdfSharpCore.Pdf.PdfOutline outline)
         {
             if (outline.DestinationPage is PdfSharpCore.Pdf.PdfPage destPage)
             {
-                for (int i = 0; i < _doc!.PageCount; i++)
-                    if (ReferenceEquals(_doc.Pages[i], destPage)) return i;
+                for (int i = 0; i < doc.PageCount; i++)
+                    if (ReferenceEquals(doc.Pages[i], destPage)) return i;
             }
             return -1;
         }

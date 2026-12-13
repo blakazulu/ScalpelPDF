@@ -9,6 +9,9 @@ namespace Scalpel.E2E;
 /// come back, a tool key shows the task that holds the tool, Home opens files (Choose files and a
 /// recent card), the Fill and sign wizard places a saved signature and saves it into the file, and
 /// the Make it smaller wizard runs a level and never leaves a bigger file behind (ruling R15).
+/// Stage 2 adds the toolbox panels: Mark up's strip arms Highlight and Esc puts it down (and never
+/// closes the window), Read's search lists exact results and jumps to them, Ctrl+F opens Read's
+/// search, and Organize pages deletes with an in-panel confirmation.
 /// Outcomes that land on disk are checked on disk (PdfPig), not inferred from a click being logged.
 ///
 /// Sequential only (like <c>tabs</c> and <c>fixes</c>): it relaunches the app per scenario, swaps
@@ -28,6 +31,11 @@ public static class TaskHomeSuite
         Guard(report, "home-open", () => HomeOpen(driver, report, dir, openWithPath));
         Guard(report, "fill-and-sign", () => FillAndSign(driver, report, dir, openWithPath));
         Guard(report, "make-it-smaller", () => MakeItSmaller(driver, report, dir, openWithPath));
+        // Stage 2: the toolbox panels of Mark up, Read and Organize pages.
+        Guard(report, "markup-strip", () => MarkUpStrip(driver, report, dir, openWithPath));
+        Guard(report, "read-search", () => ReadSearch(driver, report, dir));
+        Guard(report, "ctrl-f-opens-read", () => CtrlFOpensRead(driver, report, dir));
+        Guard(report, "organize-delete", () => OrganizeDelete(driver, report, dir));
 
         // Leave a clean single-document baseline for whatever runs next.
         driver.Relaunch(openWithPath);
@@ -47,22 +55,27 @@ public static class TaskHomeSuite
         driver.Relaunch(src);
         System.Threading.Thread.Sleep(1200);
 
-        report.Results.Add(Result("rail:opens-on-read", driver.IsSelected("RailReadBtn") && driver.Find("ViewSingleBtn") != null,
-            $"RailReadBtn selected={driver.IsSelected("RailReadBtn")}, Read rows present={driver.Find("ViewSingleBtn") != null}"));
+        // Read is a toolbox (Stage 2): its strip is always shown (its command rows are under the
+        // collapsed "More"), and a document opens on the Find text tool.
+        bool readStrip = driver.Find("Tool_Read_search") != null;
+        bool searchSelected = driver.IsSelected("Tool_Read_search");
+        report.Results.Add(Result("rail:opens-on-read", driver.IsSelected("RailReadBtn") && readStrip && searchSelected,
+            $"RailReadBtn selected={driver.IsSelected("RailReadBtn")}, Read strip present={readStrip}, Find text selected={searchSelected}"));
 
-        // Command-list tasks: a row that only that task lists, and a row of the previous task that
-        // must be gone. Wizard tasks: the step counter.
+        // Command-list and toolbox tasks: a control that only that task shows (a toolbox's strip
+        // button or action row, a command list's row), and one of the previous task's that must be
+        // gone. Wizard tasks: the step counter.
         var tasks = new (Surface Task, string? OwnRow, string? OtherRow)[]
         {
-            (Surface.MarkUp, "ToolTextBtn", "ViewSingleBtn"),
-            (Surface.Organize, "Cmd_Merge", "ToolTextBtn"),
-            (Surface.Protect, "Cmd_ToolsRedact", "Cmd_Merge"),
+            (Surface.MarkUp, "ToolTextBtn", "Tool_Read_search"),
+            (Surface.Organize, "Tool_Organize_merge", "ToolTextBtn"),
+            (Surface.Protect, "Cmd_ToolsRedact", "Tool_Organize_merge"),
             (Surface.Ocr, "Cmd_ToolsOcr", "Cmd_ToolsRedact"),
             (Surface.Stamp, "Cmd_ToolsNumbering", "Cmd_ToolsOcr"),
             (Surface.CheckExport, "Cmd_ToolsPreflight", "Cmd_ToolsNumbering"),
             (Surface.FillSign, null, "Cmd_ToolsPreflight"),
             (Surface.Shrink, null, null),
-            (Surface.Read, "ViewGridBtn", "WizStepCounter"),
+            (Surface.Read, "Tool_Read_search", "WizStepCounter"),
         };
         foreach (var (task, own, other) in tasks)
         {
@@ -112,12 +125,12 @@ public static class TaskHomeSuite
             c1 && c2 && wide > 0 && narrow > 0 && narrow < wide * 0.6 && Math.Abs(back - wide) < 4 && railSetting == "1" && railSetting2 == "0",
             $"rail button width {wide:0} -> {narrow:0} -> {back:0}; RailCollapsed setting '{railSetting}' then '{railSetting2}'"));
 
-        // Task panel hide/show: the rows leave the tree (the panel column goes) and come back.
+        // Task panel hide/show: the panel's controls leave the tree (the panel column goes) and come back.
         bool p1 = driver.Click("PanelCollapseBtn");
-        bool rowsGone = WaitFor(() => driver.Find("ViewSingleBtn") == null, 2000);
+        bool rowsGone = WaitFor(() => driver.Find("Tool_Read_search") == null, 2000);
         string? panelSetting = AppDriver.ReadAppSetting("TaskPanelCollapsed");
         bool p2 = driver.Click("PanelCollapseBtn");
-        bool rowsBack = WaitFor(() => driver.Find("ViewSingleBtn") != null, 2000);
+        bool rowsBack = WaitFor(() => driver.Find("Tool_Read_search") != null, 2000);
         string? panelSetting2 = AppDriver.ReadAppSetting("TaskPanelCollapsed");
         report.Results.Add(Result("panel:hide-show",
             p1 && p2 && rowsGone && rowsBack && panelSetting == "1" && panelSetting2 == "0",
@@ -336,8 +349,234 @@ public static class TaskHomeSuite
     }
 
     // ---------------------------------------------------------------
+    // 5. Mark up's icon strip: the strip shows with "More" closed; the Highlight strip button arms
+    //    the tool, a drag on the page draws a highlight, Esc puts the tool down (the strip follows)
+    //    and a second Esc does nothing (Esc never closes the window); Save writes the highlight.
+    //    From Read, the H key shows Mark up with Highlight marked on the strip.
+    // ---------------------------------------------------------------
+    private static void MarkUpStrip(AppDriver driver, RunReport report, string dir, string openWithPath)
+    {
+        string src = Path.Combine(dir, "markup.pdf");
+        File.Copy(openWithPath, src, overwrite: true);
+        int pathsBefore = PathCount(src);
+
+        driver.Relaunch(src);
+        System.Threading.Thread.Sleep(1200);
+        var log = Log(driver);
+
+        driver.Click("RailMarkUpBtn");
+        bool onMarkUp = WaitFor(() => driver.IsSelected("RailMarkUpBtn"), 2000);
+        bool strip = WaitFor(() => driver.Find("ToolHighlightBtn") != null && driver.Find("Tool_MarkUp_clear") != null, 2000);
+        bool moreClosed = driver.Find("Cmd_ToolHighlight") == null;   // the command rows wait under the closed "More"
+        report.Results.Add(Result("markup:strip-shown", onMarkUp && strip && moreClosed,
+            $"Mark up selected={onMarkUp}, strip (ToolHighlightBtn, Tool_MarkUp_clear) present={strip}, More rows hidden={moreClosed}"));
+
+        bool clicked = driver.Click("ToolHighlightBtn");
+        bool armed = WaitFor(() => driver.IsSelected("ToolHighlightBtn"), 2000);
+        bool dragged = false;
+        driver.WithForeground(() => dragged = driver.DragCanvas(0.30, 0.55, 0.70, 0.62));
+        System.Threading.Thread.Sleep(300);
+        bool stillArmed = driver.IsSelected("ToolHighlightBtn");
+        report.Results.Add(Result("markup:strip-arms-highlight", clicked && armed && dragged && stillArmed,
+            $"strip button clicked={clicked}, marked={armed}, drag on the page={dragged}, still armed after the drag={stillArmed}"));
+
+        driver.WithForeground(() =>
+        {
+            System.Threading.Thread.Sleep(150);
+            Keyboard.Press(VirtualKeyShort.ESCAPE);
+        });
+        bool putDown = WaitFor(() => !driver.IsSelected("ToolHighlightBtn"), 2000);
+        driver.WithForeground(() =>
+        {
+            System.Threading.Thread.Sleep(150);
+            Keyboard.Press(VirtualKeyShort.ESCAPE);
+        });
+        System.Threading.Thread.Sleep(800);
+        bool alive = driver.IsAlive && driver.Find("RailMarkUpBtn") != null;
+        report.Results.Add(Result("markup:esc-puts-tool-down", putDown && alive && driver.IsSelected("RailMarkUpBtn"),
+            $"first Esc unmarked Highlight={putDown}; after a second Esc the window is still open={alive}, Mark up still shown={driver.IsSelected("RailMarkUpBtn")}"));
+
+        int snap = log?.Snapshot() ?? 0;
+        PressCtrl(driver, VirtualKeyShort.KEY_S);
+        bool saved = log != null && WaitForLog(log, snap, "File", "save.success", 8000) != null;
+        System.Threading.Thread.Sleep(800);
+        int pathsAfter = PathCount(src);
+        report.Results.Add(Result("markup:highlight-saved", saved && pathsAfter > pathsBefore,
+            $"Ctrl+S File/save.success logged={saved}; vector paths on page 1: before {pathsBefore}, after {pathsAfter} (the highlight adds one)"));
+
+        // H from Read: the shortcut shows Mark up and the strip marks Highlight.
+        driver.Click("RailReadBtn");
+        WaitFor(() => driver.IsSelected("RailReadBtn"), 2000);
+        driver.WithForeground(() =>
+        {
+            System.Threading.Thread.Sleep(150);
+            Keyboard.Press(VirtualKeyShort.KEY_H);
+        });
+        bool shown = WaitFor(() => driver.IsSelected("RailMarkUpBtn"), 2000);
+        bool marked = WaitFor(() => driver.IsSelected("ToolHighlightBtn"), 2000);
+        report.Results.Add(Result("markup:h-key-marks-strip", shown && marked,
+            $"after H on Read: Mark up selected={shown}, ToolHighlightBtn marked={marked}"));
+        driver.WithForeground(() => Keyboard.Press(VirtualKeyShort.ESCAPE));   // put it down before the next scenario
+        System.Threading.Thread.Sleep(300);
+    }
+
+    // ---------------------------------------------------------------
+    // 6. Read's search: a document opens on Find text; a query lists one result per match
+    //    (exact count, not inflated) with Previous / Next enabled; clicking a result goes to its
+    //    page, and Previous steps back.
+    // ---------------------------------------------------------------
+    private static void ReadSearch(AppDriver driver, RunReport report, string dir)
+    {
+        string src = Path.Combine(dir, "search.pdf");
+        WriteNumberedPdf(src, 3);   // "Page N of 3" on each page: "Page" matches once per page
+
+        driver.Relaunch(src);
+        System.Threading.Thread.Sleep(1500);
+
+        bool box = WaitFor(() => driver.Find("Search_Box") != null, 3000);
+        bool navOff = driver.IsDisabled("Search_Next") && driver.IsDisabled("Search_Prev");
+        bool typed = driver.SetValue("Search_Box", "Page");
+        string? counter = null;
+        bool counted = WaitFor(() => (counter = driver.ReadText("Search_Counter")) == "1 of 3", 5000);
+        bool rows = driver.Find("Search_Hit_0") != null && driver.Find("Search_Hit_2") != null && driver.Find("Search_Hit_3") == null;
+        bool navOn = !driver.IsDisabled("Search_Next") && !driver.IsDisabled("Search_Prev");
+        report.Results.Add(Result("read:search-lists-results", box && navOff && typed && counted && rows && navOn,
+            $"search box present={box}, Previous/Next disabled before a query={navOff}, query set={typed}, counter '{counter}' (want '1 of 3'), " +
+            $"exactly 3 result rows={rows}, Previous/Next enabled={navOn}, summary '{driver.ReadText("Search_Summary")}'"));
+
+        bool hit = driver.Click("Search_Hit_2");
+        string? page = null;
+        bool onPage3 = WaitFor(() => (page = driver.ReadValue("PageJumpBox")) == "3", 3000);
+        string? counter3 = driver.ReadText("Search_Counter");
+        report.Results.Add(Result("read:result-click-goes-to-page", hit && onPage3 && counter3 == "3 of 3",
+            $"result 3 clicked={hit}, PageJumpBox '{page}' (want '3'), counter '{counter3}' (want '3 of 3')"));
+
+        bool prev = driver.Click("Search_Prev");
+        string? page2 = null;
+        bool onPage2 = WaitFor(() => (page2 = driver.ReadValue("PageJumpBox")) == "2", 3000);
+        string? counter2 = driver.ReadText("Search_Counter");
+        report.Results.Add(Result("read:previous-steps-back", prev && onPage2 && counter2 == "2 of 3",
+            $"Previous clicked={prev}, PageJumpBox '{page2}' (want '2'), counter '{counter2}' (want '2 of 3')"));
+    }
+
+    // ---------------------------------------------------------------
+    // 7. Ctrl+F from another task shows Read with Find text selected (even when Read was left on
+    //    another tool) and puts the keyboard in the search box. There is no canvas search bar.
+    // ---------------------------------------------------------------
+    private static void CtrlFOpensRead(AppDriver driver, RunReport report, string dir)
+    {
+        string src = Path.Combine(dir, "ctrlf.pdf");
+        WriteNumberedPdf(src, 2);
+        driver.Relaunch(src);
+        System.Threading.Thread.Sleep(1500);
+
+        bool layout = driver.SelectTool("Tool_Read_layout");
+        driver.Click("RailMarkUpBtn");
+        bool onMarkUp = WaitFor(() => driver.IsSelected("RailMarkUpBtn"), 2000);
+
+        PressCtrl(driver, VirtualKeyShort.KEY_F);
+        bool read = WaitFor(() => driver.IsSelected("RailReadBtn"), 2000);
+        bool search = WaitFor(() => driver.IsSelected("Tool_Read_search"), 2000);
+        bool focused = WaitFor(() => driver.HasFocus("Search_Box"), 2000);
+        report.Results.Add(Result("read:ctrl-f-opens-search", layout && onMarkUp && read && search && focused,
+            $"Read left on Page layout={layout}, on Mark up={onMarkUp}; after Ctrl+F: Read selected={read}, Find text selected={search}, search box focused={focused}"));
+    }
+
+    // ---------------------------------------------------------------
+    // 8. Organize pages: Delete asks in the panel, not in a window. Keep changes nothing; Delete
+    //    removes the selected page from the working copy, and Save As writes the other two.
+    // ---------------------------------------------------------------
+    private static void OrganizeDelete(AppDriver driver, RunReport report, string dir)
+    {
+        string src = Path.Combine(dir, "organize.pdf");
+        string outPath = Path.Combine(dir, "organize-saved.pdf");
+        WriteNumberedPdf(src, 3);
+        try { if (File.Exists(outPath)) File.Delete(outPath); } catch { }
+
+        driver.Relaunch(src);
+        System.Threading.Thread.Sleep(1500);
+        bool picked = driver.SelectPage(1);   // page 2
+        System.Threading.Thread.Sleep(500);
+        driver.Click("RailOrganizeBtn");
+        bool onOrganize = WaitFor(() => driver.IsSelected("RailOrganizeBtn"), 2000);
+        System.Threading.Thread.Sleep(500);
+        string? selCount = driver.ReadText("Org_SelCount");
+
+        bool row = driver.Click("Tool_Organize_delete");
+        bool start = WaitFor(() => driver.Find("Org_DeleteStart") != null, 2000) && driver.Click("Org_DeleteStart");
+        bool card = WaitFor(() => driver.Find("Org_DeleteConfirm") != null && driver.Find("Org_DeleteKeep") != null, 2000);
+        string? question = driver.ReadText("Org_DeleteQuestion");
+        bool noWindow = !driver.HasOpenModal();
+        report.Results.Add(Result("organize:delete-asks-in-panel",
+            picked && onOrganize && row && start && card && noWindow && question == "Delete page 2?",
+            $"page 2 picked={picked}, Organize shown={onOrganize} ('{selCount}'), Delete row={row}, Delete 1 page={start}, " +
+            $"in-panel card={card}, question '{question}' (want 'Delete page 2?'), no dialog window={noWindow}"));
+
+        bool keep = driver.Click("Org_DeleteKeep");
+        bool cardGone = WaitFor(() => driver.Find("Org_DeleteConfirm") == null && driver.Find("Org_DeleteStart") != null, 2000);
+        int afterKeep = driver.PageListCount();
+        report.Results.Add(Result("organize:keep-changes-nothing", keep && cardGone && afterKeep == 3,
+            $"Keep clicked={keep}, card closed={cardGone}, pages after Keep={afterKeep} (want 3)"));
+
+        bool again = driver.Click("Org_DeleteStart") && WaitFor(() => driver.Find("Org_DeleteConfirm") != null, 2000);
+        bool confirm = again && driver.Click("Org_DeleteConfirm");
+        bool deleted = WaitFor(() => driver.PageListCount() == 2, 4000);
+        bool saved = SaveAsCopy(driver, outPath);
+        var pages = PageTexts(outPath);
+        bool ok = pages != null && pages.Count == 2 && pages[0].Contains("Page1of3") && pages[1].Contains("Page3of3");
+        report.Results.Add(Result("organize:delete-removes-page", confirm && deleted && saved && ok,
+            $"Delete confirmed={confirm}, page list down to 2={deleted} ({driver.PageListCount()}), Save As={saved}; saved pages: " +
+            (pages == null ? "(no readable file)" : string.Join(" | ", pages))));
+    }
+
+    // ---------------------------------------------------------------
     // Helpers
     // ---------------------------------------------------------------
+
+    /// <summary>A plain PDF with "Page N of M" near the top of each page.</summary>
+    private static void WriteNumberedPdf(string path, int pages)
+    {
+        using var doc = new PdfSharpCore.Pdf.PdfDocument();
+        var font = new PdfSharpCore.Drawing.XFont("Arial", 18);
+        for (int i = 1; i <= pages; i++)
+        {
+            var page = doc.AddPage();
+            using var gfx = PdfSharpCore.Drawing.XGraphics.FromPdfPage(page);
+            gfx.DrawString($"Page {i} of {pages}", font, PdfSharpCore.Drawing.XBrushes.Black, 60, 80);
+        }
+        doc.Save(path);
+    }
+
+    /// <summary>Each page's text with whitespace removed, or null if the file can't be read.</summary>
+    private static List<string>? PageTexts(string path)
+    {
+        try
+        {
+            if (!File.Exists(path)) return null;
+            using var doc = UglyToad.PdfPig.PdfDocument.Open(path);
+            return doc.GetPages()
+                .Select(p => new string((p.Text ?? "").Where(c => !char.IsWhiteSpace(c)).ToArray()))
+                .ToList();
+        }
+        catch { return null; }
+    }
+
+    /// <summary>Ctrl+Shift+S, then drive the Save dialog to <paramref name="path"/>.</summary>
+    private static bool SaveAsCopy(AppDriver driver, string path)
+    {
+        try { if (File.Exists(path)) File.Delete(path); } catch { }
+        driver.WithForeground(() =>
+        {
+            System.Threading.Thread.Sleep(150);
+            using (Keyboard.Pressing(VirtualKeyShort.CONTROL))
+            using (Keyboard.Pressing(VirtualKeyShort.SHIFT))
+                Keyboard.Press(VirtualKeyShort.KEY_S);
+        });
+        bool ok = driver.DriveSaveDialog(path);
+        WaitFor(() => File.Exists(path), 5000);
+        System.Threading.Thread.Sleep(800);
+        return ok && File.Exists(path);
+    }
 
     /// <summary>Invokes the wizard's primary button (rebuilt on every render, so found afresh).</summary>
     private static bool ClickPrimary(AppDriver driver)

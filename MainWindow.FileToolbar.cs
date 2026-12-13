@@ -387,38 +387,73 @@ namespace Scalpel
             }
         }
 
-        private void Delete_Click(object sender, RoutedEventArgs e)
+        // ---- Page operations ------------------------------------------------------------------
+        // The click handlers (More rows, the page-list context menu) and the Organize pages panel
+        // (MainWindow.OrganizePanel.cs) share the do-methods below. A do-method acts on the pages
+        // it is given and does no permission check and no confirmation: every caller runs
+        // RequirePermission(Modify) first (and Delete asks first), as these handlers always did.
+
+        /// <summary>The 0-based indices of the pages selected in the page list, in page order.</summary>
+        private List<int> SelectedPageIndices()
         {
-            if (_doc is null) { ScalpelDialog.Show(this, "Open a PDF first."); return; }
-            var doc = _doc;
-            var selected = PageList.SelectedItems;
-            if (selected.Count == 0) { ScalpelDialog.Show(this, "Select pages to delete."); return; }
-            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)) return;
-            var result = ScalpelDialog.Show(this, $"Delete {selected.Count} {(selected.Count == 1 ? "page" : "pages")}?", "Scalpel",
-                MessageBoxButton.YesNo, MessageBoxImage.Warning, destructiveYes: true);
-            if (result != MessageBoxResult.Yes) return;
+            var indices = new List<int>();
             try
             {
-                var indices = new List<int>();
-                foreach (PageThumbnailVm vm in selected) indices.Add(vm.PageIndex);
+                foreach (var item in PageList.SelectedItems)
+                    if (item is PageThumbnailVm vm) indices.Add(vm.PageIndex);
+            }
+            catch { }
+            indices.Sort();
+            return indices;
+        }
+
+        private void Delete_Click(object sender, RoutedEventArgs e)
+        {
+            if (_doc is null) { ScalpelDialog.Show(this, Loc("Str_Dlg_OpenPdfFirst")); return; }
+            var selected = PageList.SelectedItems;
+            if (selected.Count == 0) { ScalpelDialog.Show(this, Loc("Str_Org_SelectToDelete")); return; }
+            if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)) return;
+            string question = selected.Count == 1 ? Loc("Str_Org_DeleteOneQ") : string.Format(Loc("Str_Org_DeleteManyQ"), selected.Count);
+            var result = ScalpelDialog.Show(this, question, "Scalpel",
+                MessageBoxButton.YesNo, MessageBoxImage.Warning, destructiveYes: true);
+            if (result != MessageBoxResult.Yes) return;
+            DoDeletePages(SelectedPageIndices());
+        }
+
+        /// <summary>Deletes <paramref name="indices"/> (0-based) from the working copy. True when it ran.</summary>
+        private bool DoDeletePages(IReadOnlyList<int> indices)
+        {
+            if (_doc is null || indices.Count == 0) return false;
+            var doc = _doc;
+            try
+            {
                 var newToOld = AnnotationPageRemap.ForDelete(doc.PageCount, indices);
-                foreach (var idx in indices.OrderByDescending(i => i))
+                foreach (var idx in indices.Distinct().OrderByDescending(i => i))
                     doc.Pages.RemoveAt(idx);
                 SaveTempAndReloadRemapped(newToOld);
-                SetStatus(string.Format(Loc("Str_Deleted"), indices.Count, _doc?.PageCount));
+                SetStatus(string.Format(Loc("Str_Deleted"), indices.Distinct().Count(), _doc?.PageCount));
+                return true;
             }
             catch (Exception ex)
             {
-                ScalpelDialog.Show(this, $"Delete failed:\n{ex.Message}", "Scalpel", MessageBoxButton.OK, MessageBoxImage.Error);
+                ScalpelDialog.Show(this, string.Format(Loc("Str_Org_DeleteFailed"), ex.Message), "Scalpel", MessageBoxButton.OK, MessageBoxImage.Error);
+                return false;
             }
         }
 
         private void InsertBlankPage_Click(object sender, RoutedEventArgs e)
         {
-            if (_doc is null) { ScalpelDialog.Show(this, "Open a PDF first."); return; }
+            if (_doc is null) { ScalpelDialog.Show(this, Loc("Str_Dlg_OpenPdfFirst")); return; }
             if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)) return;
+            DoInsertBlankPage(PageList.SelectedIndex >= 0 ? PageList.SelectedIndex : _doc.PageCount - 1);
+        }
+
+        /// <summary>Inserts an A4 blank page after page <paramref name="insertAfter"/> (0-based) and selects it. True when it ran.</summary>
+        private bool DoInsertBlankPage(int insertAfter)
+        {
+            if (_doc is null) return false;
             var doc = _doc;
-            int insertAfter = PageList.SelectedIndex >= 0 ? PageList.SelectedIndex : doc.PageCount - 1;
+            insertAfter = Math.Max(-1, Math.Min(insertAfter, doc.PageCount - 1));
             try
             {
                 var blank = new PdfPage { Width = XUnit.FromPoint(595), Height = XUnit.FromPoint(842) };
@@ -426,11 +461,13 @@ namespace Scalpel
                 doc.Pages.Insert(insertAfter + 1, blank);
                 SaveTempAndReloadRemapped(newToOld);
                 PageList.SelectedIndex = insertAfter + 1;
-                SetStatus($"Inserted blank page at position {insertAfter + 2}");
+                SetStatus(string.Format(Loc("Str_Org_Inserted"), insertAfter + 2));
+                return true;
             }
             catch (Exception ex)
             {
-                ScalpelDialog.Show(this, $"Insert failed:\n{ex.Message}", "Scalpel", MessageBoxButton.OK, MessageBoxImage.Error);
+                ScalpelDialog.Show(this, string.Format(Loc("Str_Org_InsertFailed"), ex.Message), "Scalpel", MessageBoxButton.OK, MessageBoxImage.Error);
+                return false;
             }
         }
 
@@ -438,28 +475,57 @@ namespace Scalpel
         {
             if (_doc is null || PageList.SelectedIndex <= 0) return;
             if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)) return;
-            var doc = _doc;
-            int idx = PageList.SelectedIndex;
-            var page = doc.Pages[idx];
-            var newToOld = AnnotationPageRemap.ForMove(doc.PageCount, idx, idx - 1);
-            doc.Pages.RemoveAt(idx);
-            doc.Pages.Insert(idx - 1, page);
-            SaveTempAndReloadRemapped(newToOld);
-            PageList.SelectedIndex = idx - 1;
+            DoMovePages([PageList.SelectedIndex], -1);
         }
 
         private void MoveDown_Click(object sender, RoutedEventArgs e)
         {
             if (_doc is null || PageList.SelectedIndex < 0 || PageList.SelectedIndex >= _doc.PageCount - 1) return;
             if (!RequirePermission(Scalpel.Services.PdfPermissionSet.Modify)) return;
+            DoMovePages([PageList.SelectedIndex], +1);
+        }
+
+        /// <summary>
+        /// Moves each of <paramref name="indices"/> (0-based) one place earlier (<paramref name="delta"/>
+        /// -1) or later (+1); a block of pages moves together and keeps its order
+        /// (OrganizeAvailability.StepMap). Refused as a whole when a page would leave the document.
+        /// The moved pages are selected afterwards. True when it ran.
+        /// </summary>
+        private bool DoMovePages(IReadOnlyList<int> indices, int delta)
+        {
+            if (_doc is null || (delta != -1 && delta != 1)) return false;
             var doc = _doc;
-            int idx = PageList.SelectedIndex;
-            var page = doc.Pages[idx];
-            var newToOld = AnnotationPageRemap.ForMove(doc.PageCount, idx, idx + 1);
-            doc.Pages.RemoveAt(idx);
-            doc.Pages.Insert(idx + 1, page);
+            var pages = OrganizeAvailability.Normalize(doc.PageCount, indices);
+            if (pages.Count == 0) return false;
+            if (delta < 0 ? pages[0] == 0 : pages[pages.Count - 1] == doc.PageCount - 1) return false;
+            var newToOld = OrganizeAvailability.StepMap(doc.PageCount, pages, delta);
+            // The same swaps StepMap made, one page at a time (as the single-page move always did).
+            foreach (int idx in OrganizeAvailability.StepOrder(pages, delta))
+            {
+                var page = doc.Pages[idx];
+                doc.Pages.RemoveAt(idx);
+                doc.Pages.Insert(idx + delta, page);
+            }
             SaveTempAndReloadRemapped(newToOld);
-            PageList.SelectedIndex = idx + 1;
+            SelectPages(pages.Select(i => i + delta).ToList());
+            return true;
+        }
+
+        /// <summary>Selects exactly <paramref name="indices"/> (0-based) in the page list; the first one becomes the current page.</summary>
+        private void SelectPages(IReadOnlyList<int> indices)
+        {
+            var valid = indices.Where(i => i >= 0 && i < PageList.Items.Count).Distinct().OrderBy(i => i).ToList();
+            if (valid.Count == 0) return;
+            try
+            {
+                // Cleared explicitly first: when valid[0] is already the current page, setting
+                // SelectedIndex changes nothing and the other selected pages would stay selected.
+                PageList.UnselectAll();
+                PageList.SelectedIndex = valid[0];
+                for (int k = 1; k < valid.Count; k++)
+                    PageList.SelectedItems.Add(PageList.Items[valid[k]]);
+            }
+            catch { }
         }
 
         private void SaveInPlace()

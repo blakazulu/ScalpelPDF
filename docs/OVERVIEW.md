@@ -26,14 +26,17 @@ Design pillars:
 - **Home:** the start screen (shown whenever no document is open) with a drop zone, quick task cards and recent files with page thumbnails and times.
 - **Document bar:** a floating bar over the page with Open, Undo/Redo, zoom, the page counter, Print and Save; the right-click menus keep New, Close file, Save As, Save Flattened and Remove password.
 - **Wizards:** **Fill and sign** walks through the form fields (with Previous/Next field and fill from a scan), the signature (optional), today's date and a review, then saves; an "Advanced" link signs a copy with a digital certificate instead. **Make it smaller** shows an estimated size for each level before compressing and never keeps a result that came out larger. Each tab keeps its own half-finished wizard.
+- **Toolbox panels:** **Read and search**, **Mark up** and **Organize pages** show their tools in the panel. Read and Mark up use a strip of icon buttons with the picked tool's options or results under it; Organize lists its actions in groups (Arrange; Add, extract or merge; Fix) and works on the pages you select. No panel action opens a window: search results, comments, the delete confirmation, the transform fields and the Straighten corners all live in the panel or on the page (Combine files and Extract pages still use the file picker). Each task keeps its full command list under "More", whose Delete and Rotate, scale, flip rows still use their dialogs, and each tab keeps its own picked tool.
 - **Tool pill:** with the task panel collapsed, a small pill over the page names the armed tool, keeps its colors and sizes, and carries the wizard's next button.
+- **Esc** leaves full screen, cancels a Straighten corner pick, or puts the armed tool down. It never closes the window.
 
 ### Viewing & navigation
 - High-quality rendering via **PDFium**.
 - **Four view modes** (persisted): Single Page, Continuous vertical scroll (progressive async render), Two-Page side-by-side, and Grid (whole-number columns; Ctrl+Scroll changes column count).
 - Zoom: preset dropdown synced to scroll-wheel, Fit-to-Width and Fit-Page that re-apply on resize, zoom range 5%–max, Ctrl+= / Ctrl+− / Ctrl+0.
 - Page-number jump box, arrow-key navigation, middle-mouse panning.
-- **Outline/bookmark tree** (OUTLINES sidebar tab) and clickable internal links / cross-references / TOC back-links.
+- **Outline/bookmark tree** (OUTLINES sidebar tab, and Read's Outline tool) and clickable internal links / cross-references / TOC back-links.
+- **Rotate view** (Read): turns the pages on screen 90 degrees at a time, per tab; display only, never written to the file.
 - Per-monitor DPI v2 aware.
 
 ### Document tabs
@@ -49,12 +52,14 @@ Design pillars:
 - **Signatures:** draw and save reusable signatures, or import PNG/JPG/BMP; click to place, drag a corner handle to scale.
 - **Images:** place as resizable annotations, burned into the PDF on save.
 - **Crop** tool with corner drag handles, editable CropBox coordinates, single-page or all-pages, rotation-aware.
-- **Page operations** via right-click sidebar: insert blank, rotate CW/CCW, move up/down, extract, delete — works on multi-page selections.
+- **Page operations** via the Organize pages panel or the right-click sidebar: insert blank, rotate left/right, move earlier/later, extract, delete (asked in the panel) - works on multi-page selections. In Organize the view switches to Grid, where click, Ctrl+click and Shift+click select pages (accent outline).
 - **Merge** multiple PDFs; **split** out selected pages; drag-and-drop page reordering.
+- **Straighten** a photographed page on the page itself: drag four corner handles to the paper's edges, then Straighten.
+- **Comments:** read, edit and delete the notes reviewers left, in the Mark up panel (applied with one click, undoable).
 
 ### Forms, search, output
 - **Form filling:** text inputs, checkboxes, radio buttons, and choice (`/Ch`) fields render as live WPF controls and are written back into the PDF (appearance streams regenerated).
-- **Full-text search** across the document with highlighting and drag-select-to-copy.
+- **Full-text search** in Read's panel (Ctrl+F from anywhere): search as you type, one result row per match with the words around it, previous/next, highlights on the page in every layout; plus drag-select-to-copy.
 - **Print** with a custom themed dialog + working preview (printer, orientation, copies, page ranges like `1-3,5`); annotations are flattened into the printout.
 - **Save Flattened PDF:** rasterizes every page at 150 DPI (multi-core PNG encoding) into an uneditable document.
 - **Password-protected PDFs:** prompts for the password instead of erroring.

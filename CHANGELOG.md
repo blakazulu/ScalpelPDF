@@ -6,7 +6,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-13
+
 ### Added
+- Read and search, Mark up and Organize pages have their own task panels. Read and Mark up show a strip of tool buttons with the picked tool's options or results under it; Organize pages lists its actions in groups (Arrange; Add, extract or merge; Fix) for the pages you select. Each task keeps its full command list under "More", and each tab remembers its own picked tool.
+- Search in the Read panel: search as you type, a counter ("2 of 5"), previous and next buttons, and a result list with one row per match showing the words around it (Hebrew and Arabic in reading order). Clicking a row jumps to that match.
+- Read's Outline tool shows the document's bookmarks in the panel, and Page layout offers the four layouts plus Fit width and Whole page as cards.
+- Rotate view (Read) turns the pages on screen 90 degrees at a time, per tab, so a sideways page can be read. It is display only and never saved into the file.
+- Comments in the Mark up panel: read every note reviewers left, edit its author and text, or delete it, then apply all changes at once (undoable). Pending edits are discarded, with a message, when you switch tabs.
+- In Organize pages the view switches to Grid, where click, Ctrl+click and Shift+click select pages (with an accent outline); leaving Organize brings back your previous layout and zoom. Move earlier and later now move the whole selection.
+- Straighten a photographed page on the page itself: Start shows the page with four corner handles to drag onto the paper's edges; crossed corners are flagged, and Esc or Cancel ends it.
+- The `taskhome` E2E suite covers the new panels: Highlight from Mark up's strip with Esc putting it down, Read's search results and jumping to one, Ctrl+F opening Read's search, and deleting a page with Organize's in-panel confirmation. The E2E catalog lists every toolbox button and the controls shown in Read's panel.
 - A new Home screen: drop PDFs or choose files, start a quick task (sign a document, combine files, shrink for email, add a password), or reopen one of your last 10 files from a card with its first page as a preview.
 - Fill and sign is now a step-by-step guide: fill the form fields (skipped when the document has none), place your signature, add the date, review, save. Signing with a digital certificate is an advanced path inside the same guide.
 - Make it smaller is now a step-by-step guide with three levels (Small, Balanced, Light touch); each shows an estimate of the new size, worked out in the background, before you start. The run can be cancelled.
@@ -14,18 +24,27 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this
 - `docs/KILLERPDF-UPSTREAM-1.9.8-ANALYSIS.md`: triage of upstream KillerPDF changes from 1.8.61 to 1.9.8 (engine replacement, redaction, protected files, OCR, tabs, Explorer), with Port, Verify, Idea and Skip verdicts.
 
 ### Changed
+- Esc never closes the window any more. It leaves full screen, cancels a Straighten corner pick, or puts the armed tool down (back to Select, staying in the current task); otherwise it does nothing.
+- Ctrl+F (and F3 with no search shown) opens Read's Find text tool with the cursor in the box, from any task, also in full screen or with the panel hidden.
+- Deleting pages from the Organize panel asks in the panel (Keep or Delete) instead of a dialog, and Rotate, scale, flip has its fields in the panel. The "More" rows and the page menu still use their dialogs.
+- Clear markup, and the page menu's Clear page annotations, now ask before removing the marks on the page (they used to clear at once).
+- A tool armed by its shortcut, the tool pill or a "More" row is marked on the Mark up strip, and arming Crop shows the single page while you crop.
 - New look ("Task Home"): the ribbon, the quick-access buttons and the Tools menu are replaced by a menu of tasks on the left and a panel on the right that shows only what the chosen task needs. Every command is still there, each under one task. Open, undo, redo, zoom, print and save are in a floating bar above the page; the menu and the panel can each be collapsed, and Scalpel remembers it.
 - Each open document remembers its own task and where you were in a guide when you switch tabs.
 - In the step-by-step guides: the Fill and sign signature step is optional (its button reads Skip until you place one), the keyboard focus stays in the panel from step to step with Enter pressing the main button only while the focus is there, and a failed certificate signing goes back to the certificate step instead of Review. The Review step names the file Save writes into.
 - The README describes the new task-based layout, the step-by-step guides and the Make it smaller size estimate.
 - A fresh install now starts in a warm light theme with a green accent. Existing theme and accent choices are kept. The light and dark themes were retuned to warmer neutrals.
 - Tool settings (text size and color, highlight and pen colors) now appear in the task panel, or in a small bar over the page when the panel is hidden, instead of a floating toolbar.
-- Tool shortcuts now also show the task that holds the tool (Crop shows Organize pages, Signature shows Fill and sign, the rest show Mark up). Esc goes back to Select and keeps the current task.
+- Tool shortcuts now also show the task that holds the tool (Crop shows Organize pages, Signature shows Fill and sign, the rest show Mark up).
 - In Hebrew and Arabic the new layout is mirrored: the menu is on the right and the task panel on the left.
 - Clicks on controls built in code are now logged with their automation id instead of a bare control type.
 - Redaction box placement on rotated pages now goes through a tested helper (`Services/RedactionGeometry.cs`) that uses the page rotation explicitly (no behaviour change). Redacted pages were also checked: no annotations, form fields or document-info metadata survive.
 
 ### Fixed
+- Straightening a page no longer throws away the unsaved marks on the other pages, and it can now be undone. The straightened page's own marks become part of the straightened picture, as before.
+- Search no longer counts a match several times when other words come before it on the line, so the number of matches is right.
+- Search matches are now highlighted in Scroll view too, and stay highlighted when the page redraws.
+- Search finds Hebrew and Arabic text typed in normal reading order. The PDF text reader returns these lines with words and letters in screen (left-to-right) order, so a normally typed Hebrew or Arabic word was never found, in files from other programs or in text Scalpel saved itself. Each right-to-left line is now put back in reading order before matching, so single words, phrases, and phrases mixed with numbers or English words are found, and Arabic letters stored in their shaped forms match the plain letters you type.
 - Making a file smaller never makes it bigger: when the result would be larger than the original, it is thrown away, the document is left as it was, and Scalpel says so.
 - A signature placed while in Scroll (continuous) view now shows on the page. It was always saved, but it did not appear on screen.
 - Saving a form with a filled-in text field no longer produces a file that Scalpel cannot open again.
@@ -42,6 +61,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this
 - Screen readers now announce the icon-only buttons (document bar, rail footer, panel and rail collapse, window buttons) by name instead of reading the icon character.
 - A compression that produces an empty file is now reported as a failure instead of "the file would grow".
 - With the task panel collapsed on the Fill and sign date step, the bar over the page now also offers "Place today's date".
+- Clearing a page's marks in Scroll, Two pages or Grid view now removes them from the screen right away (they were removed from the document, but stayed visible until the page redrew). In single-page view it no longer also hides the form fields and search highlights on the page.
+
+### Removed
+- The Comments window and the Straighten window: comments are edited in the Mark up panel and corners are picked on the page.
+- The floating search bar over the page: search is in the Read panel.
 
 ### Security
 - The single-instance channel only accepts the current Windows user.

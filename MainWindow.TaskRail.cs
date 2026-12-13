@@ -95,6 +95,8 @@ namespace Scalpel
             // Task wizards plug their step content and actions into the renderer (MainWindow.Wizard.cs).
             RegisterFillSignWizard();
             RegisterShrinkWizard();
+            // Toolbox tasks (Read, Mark up, Organize) register their tool content (MainWindow.Toolbox.cs).
+            InitToolbox();
             InitWizardKeyboard();
 
             _taskFrameReady = true;
@@ -162,6 +164,17 @@ namespace Scalpel
             var s = _s;
             s.Wizards.ActiveTask = id;
             if (id != TaskId.Home) s.LastDocumentTask = id;
+
+            // Organize pages works on the page grid: entering it switches this document to Grid,
+            // leaving it puts the earlier layout back (MainWindow.OrganizePanel.cs). Kept per
+            // document, so a tab switch (which passes the incoming document's own task) changes nothing.
+            if (s.Doc is not null)
+            {
+                if (id == TaskId.Organize) { if (!s.InOrganizeLayout) EnterOrganizeLayout(s); }
+                else if (s.InOrganizeLayout) LeaveOrganizeLayout(s);
+                // Back in Organize with the crop tool armed or put down since: Single page or Grid.
+                SyncOrganizeCropView();
+            }
 
             // Ruling R2: the Fill and sign wizard skips its field step when the document has no
             // fields, so the count is taken fresh on every entry.
@@ -268,6 +281,16 @@ namespace Scalpel
 
         private void RenderTaskPanel(TaskId id)
         {
+            // A toolbox task (Read, Mark up, Organize) draws its tools (MainWindow.Toolbox.cs), with
+            // the command list below as "More" (ruling R1). It takes its own focus snapshot.
+            if (id != TaskId.Home && TaskCatalog.Get(id) is { IsToolbox: true } toolbox
+                && !(toolbox.NeedsDocument && _doc is null))
+            {
+                RenderToolbox(_s.Wizards.For(toolbox));
+                return;
+            }
+            ClearShownToolbox();
+
             // Taken before anything is replaced (RenderWizard takes its own for the wizard path).
             bool hadFocus = PanelHasKeyboardFocus();
             _cmdButtons.Clear();
@@ -370,7 +393,9 @@ namespace Scalpel
             return card;
         }
 
-        private Button BuildCommandRow(CommandEntry cmd)
+        /// <param name="legacyId">False when a toolbox button already carries this row's old ribbon
+        /// AutomationId (the row then gets its Cmd_ id, so no two controls share one).</param>
+        private Button BuildCommandRow(CommandEntry cmd, bool legacyId = true)
         {
             var glyph = new TextBlock
             {
@@ -413,7 +438,7 @@ namespace Scalpel
             var btn = new Button { Style = (Style)FindResource("TaskCommandButton"), Content = row };
             btn.SetResourceReference(FrameworkElement.ToolTipProperty, cmd.HintKey);
             AutomationProperties.SetAutomationId(btn,
-                LegacyAutomationIds.TryGetValue(cmd.Id, out var legacy) ? legacy : "Cmd_" + cmd.Id[..cmd.Id.LastIndexOf('_')]);
+                legacyId && LegacyAutomationIds.TryGetValue(cmd.Id, out var legacy) ? legacy : "Cmd_" + cmd.Id[..cmd.Id.LastIndexOf('_')]);
             AutomationProperties.SetName(btn, Loc(cmd.TitleKey));
             var handlerId = cmd.Id;
             btn.Click += (_, _) => RunCommand(handlerId);
@@ -645,7 +670,13 @@ namespace Scalpel
         private void RefreshToolOptions()
         {
             if (_toolOptionsSlot is not null)
-                _toolOptionsSlot.Content = _toolOptionsKind is EditTool kind ? BuildToolOptionsCard(kind) : null;
+            {
+                // Inside a toolbox's options surface the selected tool's title is already shown,
+                // so its options go in bare (MainWindow.Toolbox.cs); anywhere else they get their card.
+                _toolOptionsSlot.Content = _toolOptionsKind is not EditTool kind ? null
+                    : kind == _toolOptionsBareFor ? BuildToolOptionsContent(kind)
+                    : BuildToolOptionsCard(kind);
+            }
             UpdateToolPill();
         }
 

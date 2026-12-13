@@ -1,30 +1,37 @@
-﻿using System.Diagnostics;
-using System.IO;
-using System.Runtime.InteropServices;
-using System.Text.Json;
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
-using Docnet.Core;
-using Docnet.Core.Models;
-using Microsoft.Win32;
-using PdfSharpCore.Drawing;
-using PdfSharpCore.Pdf;
-using PdfSharpCore.Pdf.IO;
 using Scalpel.Services;
-using PdfPigDoc = UglyToad.PdfPig.PdfDocument;
+using Scalpel.Services.Wizards;
 
 namespace Scalpel
 {
     public partial class MainWindow
     {
         // ============================================================
-        // Search (Ctrl+F)
+        // Search (Ctrl+F, F3): the logic behind Read's search tool.
+        //
+        // The search box, counter, previous / next and the result list live in the task panel
+        // (MainWindow.ReadPanel.cs, Task 4 of the Stage 2 plan); the old search bar injected over the
+        // canvas is gone. What the user typed is the session's SearchQuery (kept per tab); the
+        // results (SearchRects / SearchHits) are kept per tab too and shown only while SearchIsFresh
+        // (same document object and query); a reload drops them (ForgetSearchResults) and the
+        // search runs again from the new pages. The current
+        // match is SearchCursor, an index into SearchHits; previous / next walk the matches.
+        // Highlights are drawn while the search tool is on screen (_searchBox != null), on every
+        // page surface that shows a page with matches, and redrawn whenever a page's annotations
+        // are (RenderAllAnnotations calls DrawSearchHighlights).
         // ============================================================
+
+        /// <summary>Shorter queries do not search (as before the panel).</summary>
+        private const int SearchMinLength = 2;
+        private const string SearchHighlightTag = "SearchHighlight";
+
+        private readonly SearchService _searchService = new();
+        /// <summary>The current match's highlight on the canvas (scrolled into view on a jump).</summary>
+        private Rectangle? _searchCurrentRect;
 
         /// <summary>
         /// Converts a collection of PdfPig words into text in reading order.
@@ -39,245 +46,212 @@ namespace Scalpel
             => string.Join("\n", Scalpel.Services.TextRunService.OrderBands(source)
                    .Select(band => string.Join(" ", band.Words.Select(w => w.Text))));
 
-        private void OpenSearch_Click(object sender, RoutedEventArgs e) => ShowSearchBar();
+        /// <summary>The Read "Find text" More row: shows Read with its search tool and focuses the box.</summary>
+        private void OpenSearch_Click(object sender, RoutedEventArgs e) => ShowReadSearch();
 
-        private void ToggleSearchBar()
+        private static string NormalizedQuery(string? query) => (query ?? "").Trim();
+
+        /// <summary>Drops the results <paramref name="s"/> holds (its query stays).</summary>
+        private static void ForgetSearchResults(DocumentSession s)
         {
-            if (_searchBar is not null && _searchBar.Visibility == Visibility.Visible)
-            {
-                CloseSearchBar();
-                return;
-            }
-            ShowSearchBar();
+            s.SearchRects.Clear();
+            s.SearchPages.Clear();
+            s.SearchHits.Clear();
+            s.SearchPageSizes.Clear();
+            s.SearchCursor = -1;
+            s.SearchDoc = null;
+            s.SearchRanFor = null;
+            s.SearchFailed = false;
         }
 
-        private void ShowSearchBar()
+        /// <summary>True when <paramref name="s"/> holds results for its own document and query.</summary>
+        private static bool SearchIsFresh(DocumentSession s) =>
+            s.Doc is not null && ReferenceEquals(s.SearchDoc, s.Doc)
+            && s.SearchRanFor == NormalizedQuery(s.SearchQuery);
+
+        /// <summary>
+        /// Searches the shown document <paramref name="s"/> for <paramref name="query"/> and shows the
+        /// results. The current match becomes the first one on or after the shown page; with
+        /// <paramref name="navigate"/> the view goes to it, otherwise (results found again after a
+        /// tab switch) the view stays where it is.
+        /// </summary>
+        private void RunSearch(DocumentSession s, string? query, bool navigate)
         {
-            if (_searchBar is null)
-            {
-                // Build search bar programmatically and inject into the preview area grid
-                _searchBox = new TextBox
-                {
-                    Width = 260,
-                    Height = 28,
-                    FontFamily = (FontFamily)FindResource("FontUI"),
-                    FontSize = 13,
-                    SelectionBrush = AccentBrush(),
-                    BorderThickness = new Thickness(1),
-                    Padding = new Thickness(6, 2, 6, 2),
-                    VerticalContentAlignment = VerticalAlignment.Center
-                };
-                _searchBox.SetResourceReference(TextBox.BorderBrushProperty, "Accent");
-                _searchBox.SetResourceReference(TextBox.BackgroundProperty, "BgControl");
-                _searchBox.SetResourceReference(TextBox.ForegroundProperty, "TextPrimary");
-                _searchBox.KeyDown += SearchBox_KeyDown;
-                _searchBox.TextChanged += SearchBox_TextChanged;
-
-                _searchStatus = new TextBlock
-                {
-                    FontFamily = (FontFamily)FindResource("FontUI"),
-                    FontSize = 11,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(8, 0, 0, 0)
-                };
-                _searchStatus.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
-
-                var closeBtn = new Button
-                {
-                    Content = (string)FindResource("Ico_WinClose"),
-                    Margin = new Thickness(4, 0, 0, 0),
-                    Style = (Style)FindResource("ToolbarButton"),
-                    FontFamily = (FontFamily)FindResource("FontIcon"),
-                    ToolTip = Loc("Str_Search_CloseTT")
-                };
-                closeBtn.Click += (s, e) => CloseSearchBar();
-
-                var searchIcon = new TextBlock
-                {
-                    Text = (string)FindResource("Ico_Search"),
-                    FontFamily = (FontFamily)FindResource("FontIcon"),
-                    FontSize = 12,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(0, 0, 6, 0),
-                    IsHitTestVisible = false
-                };
-                searchIcon.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
-
-                var panel = new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Margin = new Thickness(8)
-                };
-                panel.Children.Add(searchIcon);
-                panel.Children.Add(_searchBox);
-                panel.Children.Add(_searchStatus);
-                panel.Children.Add(closeBtn);
-
-                _searchBar = new Border
-                {
-                    BorderThickness = new Thickness(0, 0, 0, 1),
-                    HorizontalAlignment = HorizontalAlignment.Right,
-                    VerticalAlignment = VerticalAlignment.Top,
-                    CornerRadius = new CornerRadius(8),
-                    Padding = new Thickness(4),
-                    Child = panel,
-                    Margin = new Thickness(0, 0, 16, 0)
-                };
-                _searchBar.SetResourceReference(Border.BackgroundProperty, "BgPanel");
-                _searchBar.SetResourceReference(Border.BorderBrushProperty, "BorderDim");
-
-                // Add to the preview area grid (parent of ScrollViewer)
-                var previewGrid = PagePreviewPanel.Parent as Grid;
-                if (previewGrid is not null)
-                {
-                    Panel.SetZIndex(_searchBar, 100);
-                    previewGrid.Children.Add(_searchBar);
-                }
-            }
-
-            _searchBar.Visibility = Visibility.Visible;
-            _searchBox!.Text = "";
-            if (_searchStatus != null) _searchStatus.Text = Loc("Str_Search_Hint");
-            _searchBox.Focus();
-            Keyboard.Focus(_searchBox);
-        }
-
-        private void CloseSearchBar()
-        {
-            if (_searchBar is not null)
-                _searchBar.Visibility = Visibility.Collapsed;
+            if (!ReferenceEquals(s, _s)) return;
+            StopSearchDebounce();
             ClearSearchHighlights();
-        }
-
-        private void SearchBox_KeyDown(object sender, KeyEventArgs e)
-        {
-            if (e.Key == Key.Escape)
+            ForgetSearchResults(s);
+            string q = NormalizedQuery(query);
+            if (q.Length < SearchMinLength || s.Doc is null || s.WorkingPath is null)
             {
-                CloseSearchBar();
-                e.Handled = true;
-            }
-            else if (e.Key == Key.Enter)
-            {
-                if (Keyboard.Modifiers == ModifierKeys.Shift)
-                    SearchPrevResult();
-                else
-                    SearchNextResult();
-                e.Handled = true;
-            }
-        }
-
-        private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
-        {
-            var text = _searchBox?.Text ?? "";
-            if (text.Length >= 2)
-                RunSearch(text);
-            else
-            {
-                ClearSearchHighlights();
-                _allSearchRects.Clear();
-                _searchResultPages.Clear();
-                _searchPageCursor = -1;
-            }
-        }
-
-        private readonly SearchService _searchService = new();
-
-        private void RunSearch(string query)
-        {
-            ClearSearchHighlights();
-            _allSearchRects.Clear();
-            _searchResultPages.Clear();
-            _searchPageCursor = -1;
-
-            if (string.IsNullOrWhiteSpace(query) || _currentFile is null)
-            {
-                if (_searchStatus != null) _searchStatus.Text = "";
+                UpdateSearchUi(rebuildRows: true);
                 return;
             }
 
             try
             {
-                var sr = _searchService.Search(_currentFile, query);
-
-                foreach (var kvp in sr.PageRects)
-                    _allSearchRects[kvp.Key] = kvp.Value;
-                _searchResultPages.AddRange(sr.ResultPages);
-
-                if (_searchResultPages.Count == 0)
-                {
-                    if (_searchStatus != null) _searchStatus.Text = Loc("Str_Search_NoMatches");
-                    return;
-                }
-
-                int startPage = PageList.SelectedIndex;
-                _searchPageCursor = _searchResultPages.FindIndex(p => p >= startPage);
-                if (_searchPageCursor < 0) _searchPageCursor = 0;
-
-                if (_searchStatus != null)
-                    _searchStatus.Text = sr.TotalHits == 1 && _searchResultPages.Count == 1
-                        ? Loc("Str_Search_SummaryOne")
-                        : string.Format(Loc("Str_Search_Summary"), sr.TotalHits, _searchResultPages.Count);
-
-                int targetPage = _searchResultPages[_searchPageCursor];
-                if (PageList.SelectedIndex != targetPage)
-                    PageList.SelectedIndex = targetPage;
-                else
-                    HighlightSearchResultsOnCurrentPage();
+                var sr = _searchService.Search(s.WorkingPath, q);
+                foreach (var kvp in sr.PageRects) s.SearchRects[kvp.Key] = kvp.Value;
+                s.SearchPages.AddRange(sr.ResultPages);
+                s.SearchHits.AddRange(sr.Hits);
+                // The page sizes the rectangles are measured against, read in the same pass.
+                foreach (var kvp in sr.PageSizes) s.SearchPageSizes[kvp.Key] = (kvp.Value.Width, kvp.Value.Height);
             }
-            catch
+            catch (Exception ex)
             {
-                if (_searchStatus != null) _searchStatus.Text = Loc("Str_Search_Error");
+                ForgetSearchResults(s);
+                s.SearchFailed = true;
+                Logger.Warn("Search", "search.fail", ex.Message);
             }
+            s.SearchDoc = s.Doc;
+            s.SearchRanFor = q;
+
+            if (s.SearchHits.Count > 0)
+            {
+                int start = Math.Max(0, PageList.SelectedIndex);
+                int first = s.SearchHits.FindIndex(h => h.PageIndex >= start);
+                s.SearchCursor = first < 0 ? 0 : first;
+            }
+            UpdateSearchUi(rebuildRows: true);
+            if (navigate && s.SearchHits.Count > 0) GoToSearchHit(s, s.SearchCursor);
+            else DrawAllSearchHighlights();
         }
 
-        private void HighlightSearchResultsOnCurrentPage()
+        /// <summary>
+        /// Called when the shown document's pages are (re)loaded (RefreshPageList): while the search
+        /// tool is on screen and its results were found in the pages being replaced, the old
+        /// counter, rows and highlights go at once and the search runs again from the new pages
+        /// once they are up. The view stays where it is. A no-op when the results are still fresh.
+        /// </summary>
+        private void QueueSearchAfterReload()
+        {
+            var s = _s;
+            if (_searchBox is null || SearchIsFresh(s)) return;
+            ClearSearchHighlights();
+            UpdateSearchUi(rebuildRows: true);
+            if (NormalizedQuery(s.SearchQuery).Length < SearchMinLength) return;
+            var box = _searchBox;
+            int gen = _sessionGeneration;
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() =>
+            {
+                if (IsStale(gen) || !ReferenceEquals(s, _s) || !ReferenceEquals(_searchBox, box) || SearchIsFresh(s)) return;
+                RunSearch(s, s.SearchQuery, navigate: false);
+            }));
+        }
+
+        /// <summary>Makes match <paramref name="index"/> (wrapping) current and shows it: its page, its highlight, its row.</summary>
+        private void GoToSearchHit(DocumentSession s, int index)
+        {
+            if (!ReferenceEquals(s, _s) || _doc is null) return;
+            // The pages were reloaded since these results were found (a page operation, a
+            // document-level undo): find them again from the new pages rather than jump to old ones.
+            if (!SearchIsFresh(s))
+            {
+                if (NormalizedQuery(s.SearchQuery).Length >= SearchMinLength) RunSearch(s, s.SearchQuery, navigate: true);
+                return;
+            }
+            if (s.SearchHits.Count == 0) return;
+            int n = s.SearchHits.Count;
+            index = ((index % n) + n) % n;
+            s.SearchCursor = index;
+            int page = s.SearchHits[index].PageIndex;
+            if (page >= 0 && page < _doc.PageCount)
+            {
+                if (PageList.SelectedIndex != page) PageList.SelectedIndex = page;
+                else if (_viewMode == ViewMode.Continuous) ScrollContinuousToPage(page);
+            }
+            DrawAllSearchHighlights();
+            UpdateSearchUi(rebuildRows: false, scrollToCurrent: true);
+
+            // Once the page is laid out, bring the match itself into view (it can be low on a long page).
+            int gen = _sessionGeneration;
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() =>
+            {
+                if (IsStale(gen) || !ReferenceEquals(s, _s) || s.SearchCursor != index) return;
+                try
+                {
+                    if (_searchCurrentRect is { IsVisible: true } r)
+                        r.BringIntoView(new Rect(-60, -60, r.Width + 120, r.Height + 120));
+                }
+                catch { }
+            }));
+        }
+
+        /// <summary>F3 / Enter / the next button.</summary>
+        private void SearchNextResult() => StepSearch(+1);
+
+        /// <summary>Shift+F3 / Shift+Enter / the previous button.</summary>
+        private void SearchPrevResult() => StepSearch(-1);
+
+        private void StepSearch(int delta)
+        {
+            var s = _s;
+            if (s.Doc is null) return;
+            // Results not found yet for this document and query (typed just now, or a tab switch).
+            if (!SearchIsFresh(s))
+            {
+                if (NormalizedQuery(s.SearchQuery).Length >= SearchMinLength) RunSearch(s, s.SearchQuery, navigate: true);
+                return;
+            }
+            if (s.SearchHits.Count == 0) return;
+            GoToSearchHit(s, s.SearchCursor < 0 ? 0 : s.SearchCursor + delta);
+        }
+
+        // ------------------------------------------------------------
+        // Highlights on the page surfaces
+        // ------------------------------------------------------------
+
+        /// <summary>The surface that shows page <paramref name="page"/> now, or null when it is not on screen.</summary>
+        private Canvas? SearchCanvasFor(int page)
+        {
+            if (_continuousCanvases.TryGetValue(page, out var c)) return c;
+            if (_viewMode != ViewMode.Continuous && _annotationCanvas.Tag is int shown && shown == page) return _annotationCanvas;
+            return null;
+        }
+
+        /// <summary>Redraws the match highlights of every page on screen (the current match stands out).</summary>
+        private void DrawAllSearchHighlights()
         {
             ClearSearchHighlights();
-            int curPage = PageList.SelectedIndex;
-            if (!_allSearchRects.ContainsKey(curPage)) return;
-            if (!_renderDims.ContainsKey(curPage)) return;
+            if (_searchBox is null || !SearchIsFresh(_s)) return;
+            foreach (int page in _allSearchRects.Keys.ToList())
+                if (SearchCanvasFor(page) is { } canvas) DrawSearchHighlights(page, canvas);
+        }
 
-            var (renderW, renderH) = _renderDims[curPage];
+        /// <summary>
+        /// Draws page <paramref name="page"/>'s match highlights on <paramref name="canvas"/> (after
+        /// RenderAllAnnotations cleared it, or for a jump). Only while the search tool is on screen.
+        /// </summary>
+        private void DrawSearchHighlights(int page, Canvas canvas)
+        {
+            // Results found for pages that have since been reloaded are not drawn (RefreshPageList
+            // queues the search again).
+            if (_searchBox is null || !SearchIsFresh(_s) || !_allSearchRects.TryGetValue(page, out var rects)) return;
+            if (!_renderDims.TryGetValue(page, out var dims) || !_s.SearchPageSizes.TryGetValue(page, out var size)) return;
+            if (size.w <= 0 || size.h <= 0) return;
+            RemoveSearchHighlights(canvas);
 
-            try
+            // Which of this page's rectangles is the current match (hits and rects share their order).
+            int current = -1;
+            var hits = _s.SearchHits;
+            int cursor = _s.SearchCursor;
+            if (cursor >= 0 && cursor < hits.Count && hits[cursor].PageIndex == page)
             {
-                using var pigDoc = PdfPigDoc.Open(_currentFile!);
-                var page = pigDoc.GetPage(curPage + 1);
-                double pdfW = page.Width;
-                double pdfH = page.Height;
-                double sx = renderW / pdfW;
-                double sy = renderH / pdfH;
-
-                foreach (var (left, bottom, right, top) in _allSearchRects[curPage])
-                    AddSearchHighlight(left, bottom, right, top, sx, sy, renderH);
+                current = 0;
+                for (int i = 0; i < cursor; i++) if (hits[i].PageIndex == page) current++;
             }
-            catch { }
+
+            double sx = dims.w / size.w, sy = dims.h / size.h;
+            for (int i = 0; i < rects.Count; i++)
+            {
+                var (left, bottom, right, top) = rects[i];
+                var rect = AddSearchHighlight(canvas, left, bottom, right, top, sx, sy, dims.h, i == current);
+                if (i == current) _searchCurrentRect = rect;
+            }
         }
 
-        private void SearchNextResult()
-        {
-            if (_searchResultPages.Count == 0) return;
-            _searchPageCursor = (_searchPageCursor + 1) % _searchResultPages.Count;
-            int targetPage = _searchResultPages[_searchPageCursor];
-            if (PageList.SelectedIndex != targetPage)
-                PageList.SelectedIndex = targetPage;
-            else
-                HighlightSearchResultsOnCurrentPage();
-        }
-
-        private void SearchPrevResult()
-        {
-            if (_searchResultPages.Count == 0) return;
-            _searchPageCursor = (_searchPageCursor - 1 + _searchResultPages.Count) % _searchResultPages.Count;
-            int targetPage = _searchResultPages[_searchPageCursor];
-            if (PageList.SelectedIndex != targetPage)
-                PageList.SelectedIndex = targetPage;
-            else
-                HighlightSearchResultsOnCurrentPage();
-        }
-
-        private void AddSearchHighlight(double left, double bottom, double right, double top,
-            double sx, double sy, double renderH)
+        private static Rectangle AddSearchHighlight(Canvas canvas, double left, double bottom, double right, double top,
+            double sx, double sy, double renderH, bool current)
         {
             double cx = left  * sx;
             double cy = renderH - (top * sy);
@@ -285,28 +259,33 @@ namespace Scalpel
             double ch = (top - bottom) * sy;
             var rect = new Rectangle
             {
-                Fill = new SolidColorBrush(Color.FromArgb(80, 255, 165, 0)),
-                Stroke = new SolidColorBrush(Color.FromArgb(160, 255, 165, 0)),
-                StrokeThickness = 1,
+                Fill = new SolidColorBrush(Color.FromArgb(current ? (byte)120 : (byte)80, 255, 165, 0)),
+                Stroke = new SolidColorBrush(Color.FromArgb(current ? (byte)230 : (byte)160, 255, 165, 0)),
+                StrokeThickness = current ? 2.5 : 1,
                 Width = Math.Max(cw, 4),
                 Height = Math.Max(ch, 4),
                 IsHitTestVisible = false,
-                Tag = "SearchHighlight"
+                Tag = SearchHighlightTag
             };
             Canvas.SetLeft(rect, cx);
             Canvas.SetTop(rect, cy);
-            _annotationCanvas.Children.Add(rect);
+            canvas.Children.Add(rect);
+            return rect;
         }
 
+        private static void RemoveSearchHighlights(Canvas canvas)
+        {
+            var toRemove = canvas.Children.OfType<Rectangle>()
+                .Where(r => r.Tag is string t && t == SearchHighlightTag).ToList();
+            foreach (var r in toRemove) canvas.Children.Remove(r);
+        }
+
+        /// <summary>Removes the match highlights from every page surface.</summary>
         private void ClearSearchHighlights()
         {
-            var toRemove = _annotationCanvas.Children.OfType<Rectangle>()
-                .Where(r => r.Tag is string s && s == "SearchHighlight").ToList();
-            foreach (var r in toRemove)
-                _annotationCanvas.Children.Remove(r);
-            if (_searchStatus is not null)
-                _searchStatus.Text = "";
+            _searchCurrentRect = null;
+            RemoveSearchHighlights(_annotationCanvas);
+            foreach (var c in _continuousCanvases.Values) RemoveSearchHighlights(c);
         }
-
     }
 }

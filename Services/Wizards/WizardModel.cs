@@ -9,6 +9,24 @@ namespace Scalpel.Services.Wizards
     /// <summary>One option on a Choose step. Keys are localization resource keys.</summary>
     public sealed record WizardChoice(string Id, string TitleKey, string HintKey, string Icon);
 
+    /// <summary>How a task panel without steps is drawn: an icon strip of tools, or a grouped action list.</summary>
+    public enum PanelLayout { Steps, IconStrip, ActionList }
+
+    /// <summary>
+    /// One tool in a toolbox task (Read, Mark up, Organize). Keys are localization resource keys; <see cref="Icon"/>
+    /// is an existing <c>Ico_*</c> key. <see cref="ArmsCanvasTool"/> means choosing it puts a canvas tool in hand
+    /// (so Esc has to put it down again); <see cref="GroupKey"/> groups rows in an action list.
+    /// </summary>
+    public sealed record ToolboxTool(
+        string Id,
+        string TitleKey,
+        string HintKey,
+        string Icon,
+        string? ShortcutText = null,
+        bool Danger = false,
+        string? GroupKey = null,
+        bool ArmsCanvasTool = false);
+
     /// <summary>One screen of a task wizard. Pure data: the renderer decides how each <see cref="Kind"/> looks.</summary>
     public sealed class WizardStep
     {
@@ -45,5 +63,16 @@ namespace Scalpel.Services.Wizards
         public string Icon { get; init; } = "";
         public bool NeedsDocument { get; init; }
         public IReadOnlyList<WizardStep> Steps { get; init; } = [];
+
+        /// <summary>Tools of a toolbox task. Empty for a wizard or a task with no panel yet.</summary>
+        public IReadOnlyList<ToolboxTool> Tools { get; init; } = [];
+
+        /// <summary>How the panel is drawn when <see cref="Tools"/> is used.</summary>
+        public PanelLayout Layout { get; init; } = PanelLayout.Steps;
+
+        /// <summary>Tool selected when a session first opens this task (null: nothing selected).</summary>
+        public string? DefaultToolId { get; init; }
+
+        public bool IsToolbox => Tools.Count > 0;
     }
 }

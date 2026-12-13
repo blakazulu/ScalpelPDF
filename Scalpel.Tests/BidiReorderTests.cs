@@ -212,5 +212,45 @@ namespace Scalpel.Tests
         [Fact]
         public void JoinWordsLogical_Empty_ReturnsEmpty()
             => Assert.Equal("", BidiReorder.JoinWordsLogical(System.Array.Empty<(string, double)>()));
+
+        // --- RTL words holding digits or Latin letters ("ב-2026", "ה-PDF") ----------------------
+
+        [Theory]
+        [InlineData("2026-ב", "ב-2026")]
+        [InlineData("PDF-ה", "ה-PDF")]
+        [InlineData("1,290.00ב", "ב1,290.00")]
+        [InlineData("(םולש)", "(שלום)")]
+        [InlineData("םולש", "שלום")]
+        public void JoinWordsLogical_RtlWordWithDigitsOrLatin_KeepsThatRunInOrder(string visual, string logical)
+        {
+            var words = new (string, double)[] { (visual, 50.0) };
+            Assert.Equal(logical, BidiReorder.JoinWordsLogical(words));
+        }
+
+        [Fact]
+        public void JoinWordsLogical_HebrewLineWithPrefixedNumber_RoundTripsToVisual()
+        {
+            const string logical = "נולד ב-2026 בעיר";
+            string visual = BidiReorder.ToVisual(logical);
+            var parts = visual.Split(' ');
+            var words = new (string, double)[parts.Length];
+            for (int i = 0; i < parts.Length; i++) words[i] = (parts[i], 10.0 + 60 * i);
+            Assert.Equal(logical, BidiReorder.JoinWordsLogical(words));
+        }
+
+        [Fact]
+        public void OrderWordsLogical_LtrBase_KeepsEnglishOrder_AndReordersTheHebrewRun()
+        {
+            // Logical "Contact shalom olam today" in an English line: the two Hebrew words
+            // are laid out right to left as a block.
+            var words = new (string, double)[]
+            {
+                ("Contact", 10.0), (Rev(Olam), 80.0), (ShalomVisual, 140.0), ("today", 200.0),
+            };
+            var texts = BidiReorder.OrderWordsLogical(words, rtlBase: false).ConvertAll(w => w.Text);
+            Assert.Equal($"Contact {Shalom} {Olam} today", string.Join(" ", texts));
+        }
+
+        private static string Rev(string s) { var a = s.ToCharArray(); System.Array.Reverse(a); return new string(a); }
     }
 }

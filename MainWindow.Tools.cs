@@ -64,8 +64,12 @@ namespace Scalpel
             AdoptTransformedFile(_s, transformedPath, statusMsg);
 
         /// <summary>
-        /// Swaps in a transformed file as the working document of <paramref name="target"/>. Long
-        /// operations (compress, OCR, redact, straighten, form OCR) pin <c>var session = _s;</c>
+        /// Swaps in a transformed file as the working document of <paramref name="target"/>. Clears
+        /// the session's overlays and undo history, so it is only for output built from
+        /// BuildWorkingSourceFile's burned copy (every page's marks already in it); an operation
+        /// that changes only some pages of the clean working copy reloads with
+        /// SaveTempAndReload(Remapped) instead (Straighten, Crop). Long
+        /// operations (compress, OCR, redact, form OCR) pin <c>var session = _s;</c>
         /// before their first await and pass it here as <paramref name="target"/>, so the result
         /// always lands in the document that started the operation even though tab switching is
         /// refused for the whole run (Task 7) and <c>_s</c> cannot actually have moved.
@@ -453,8 +457,11 @@ namespace Scalpel
             if (!RequireOpenDoc()) return;
             if (!RequirePermission(PdfPermissionSet.Modify)) return;
 
+            // The turn options are the panel's own keys, shown translated; the choice maps back by position.
+            var rotationKeys = Scalpel.Services.Wizards.TransformOptions.RotationKeys;
+            var rotationLabels = rotationKeys.Select(Loc).ToArray();
             var rotate = new ToolField(Loc("Str_Tf_Rotate"), ToolFieldKind.Combo,
-                options: new[] { "0°", "90° CW", "180°", "270° CW" }, value: "0°");
+                options: rotationLabels, value: rotationLabels[0]);
             var fine = new ToolField(Loc("Str_Tf_FineAngle"), ToolFieldKind.Int, value: "0");
             var scale = new ToolField(Loc("Str_Tf_Scale"), ToolFieldKind.Int, value: "100");
             var flipH = new ToolField(Loc("Str_Tf_FlipH"), ToolFieldKind.Check, isChecked: false);
@@ -467,53 +474,32 @@ namespace Scalpel
                     note: Loc("Str_Tf_Note")))
                 return;
 
-            int turns = rotate.Value switch
-            {
-                "90° CW" => 1,
-                "180°" => 2,
-                "270° CW" => 3,
-                _ => 0,
-            };
-            double fineAngle = Math.Max(-45, Math.Min(45, ParseInt(fine.Value, 0)));
-            double scaleFactor = Math.Max(10, Math.Min(400, ParseInt(scale.Value, 100))) / 100.0;
-            var (fromPage, toPage) = ParsePageRange(range.Value);
-
-            var opts = new TransformOptions
-            {
-                QuarterTurns = turns,
-                FineAngleDegrees = fineAngle,
-                Scale = scaleFactor,
-                FlipHorizontal = flipH.Checked,
-                FlipVertical = flipV.Checked,
-                ResizePage = resize.Checked,
-                FromPage = fromPage,
-                ToPage = toPage,
-            };
-
-            if (turns == 0 && Math.Abs(fineAngle) < 0.001 && Math.Abs(scaleFactor - 1.0) < 0.001
-                && !flipH.Checked && !flipV.Checked)
+            int turnIndex = Array.IndexOf(rotationLabels, rotate.Value);
+            var form = Scalpel.Services.Wizards.TransformOptions.FromFields(
+                turnIndex >= 0 ? rotationKeys[turnIndex] : rotationKeys[0], fine.Value, scale.Value, flipH.Checked, flipV.Checked, resize.Checked, range.Value);
+            if (form.IsNoOp)
             {
                 ScalpelDialog.Show(this, Loc("Str_Tf_NothingToDo"));
                 return;
             }
+            DoTransform(form);
+        }
 
+        /// <summary>
+        /// Runs the page transform described by <paramref name="form"/> on the working copy (the
+        /// dialog above and the Organize pages panel). The caller has checked the Modify permission
+        /// and that the form is not a no-op.
+        /// </summary>
+        private void DoTransform(Scalpel.Services.Wizards.TransformOptions form)
+        {
+            if (_doc is null || _currentFile is null) return;
+            var opts = form.ToService();
             RunFileTransform(Loc("Str_Tf_Working"), src =>
             {
                 var outPath = App.MakeTempFile("transformed", _s.Id);
                 TransformService.ApplyFile(src, outPath, opts);
                 return outPath;
             }, Loc("Str_Tf_Done"));
-        }
-
-        /// <summary>Parses a "from-to" / "from" page range string into 1-based inclusive bounds
-        /// (null on either side = open-ended). Blank or unparseable = full document.</summary>
-        private static (int? from, int? to) ParsePageRange(string? s)
-        {
-            if (string.IsNullOrWhiteSpace(s)) return (null, null);
-            var parts = s!.Split(new[] { '-', '–', ':' }, 2);
-            int? from = int.TryParse(parts[0].Trim(), out int a) && a > 0 ? a : (int?)null;
-            int? to = parts.Length > 1 && int.TryParse(parts[1].Trim(), out int b) && b > 0 ? b : (int?)null;
-            return (from, to);
         }
 
         private void ToolsProtect_Click(object sender, RoutedEventArgs e)
@@ -1193,43 +1179,16 @@ namespace Scalpel
         }
 
         /// <summary>
-        /// Tools > Comments: lists the notes a reviewer left in the PDF. Scalpel paints these
-        /// annotations onto the page, but a sticky note only shows its icon, so the words
-        /// themselves need somewhere to be read.
+        /// Comments (Mark up's More row): shows the Comments tool in the Mark up panel, which lists
+        /// the notes a reviewer left in the PDF and edits them (MainWindow.Comments.cs). Scalpel
+        /// paints these annotations onto the page, but a sticky note only shows its icon, so the
+        /// words themselves need somewhere to be read.
         /// </summary>
-        private void ToolsComments_Click(object sender, RoutedEventArgs e)
-        {
-            if (!RequireOpenDoc()) return;
-            try
-            {
-                var comments = Scalpel.Services.PdfComments.Read(_doc!);
-                if (comments.Count == 0)
-                {
-                    ScalpelDialog.Show(this, Loc("Str_Comments_None"), Loc("Str_Tool_Comments"));
-                    return;
-                }
-
-                var editor = new CommentsWindow(this, comments, Loc);
-                if (editor.ShowDialog() != true || editor.Result.Count == 0)
-                {
-                    SetStatus(string.Format(Loc("Str_Comments_Summary"), comments.Count));
-                    return;
-                }
-                // Reading the notes is free; changing or deleting them is annotating.
-                if (!RequirePermission(PdfPermissionSet.Annotate | PdfPermissionSet.Modify)) return;
-
-                ApplyCommentEdits(editor.Result);
-            }
-            catch (Exception ex)
-            {
-                Scalpel.Services.Logger.Error("Tools", "comments.fail", ex.Message, ex);
-                ScalpelDialog.Show(this, ex.Message, Loc("Str_Tool_Comments"),
-                                   MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-        }
+        private void ToolsComments_Click(object sender, RoutedEventArgs e) => ShowMarkUpTool("comments");
 
         /// <summary>
-        /// Writes accepted comment edits into the open document.
+        /// Writes accepted comment edits into the open document (the Comments panel's "Apply
+        /// changes", after its owner-permission check).
         /// <para>Deletions are handed to the service in one batch on purpose: removing an
         /// annotation shifts the index of every later one on that page, so applying them one call
         /// at a time would hit the wrong annotation after the first.</para>

@@ -1,12 +1,12 @@
 {
-  "version": "2.2.1",
+  "version": "3.0.0",
   "siteUrl": "https://scalpel-pdf.netlify.app",
   "storeUrl": "https://apps.microsoft.com/detail/9n9hn8xw4lf3",
   "notes": [
-    "Fixed: text you typed or edited could be saved as empty boxes. Saved text now uses the fonts Scalpel ships with.",
-    "Fixed: lines mixing Hebrew or Arabic with English or numbers saved the English part as boxes.",
-    "Fixed: saving an edited line could remove a different, similar line. Only the line you edited is changed now.",
-    "Double-click now always picks the whole line, and re-editing a changed line shows your new text, not the old one.",
-    "Edited text keeps its colour and position, and editing works on rotated pages."
+    "A new look: the menu on the left lists what you want to do, and the panel on the right shows only what that task needs.",
+    "Read, Mark up and Organize pages have their own panels. Search shows every match in a list, and Ctrl+F opens it.",
+    "Fill and sign and Make it smaller walk you through step by step. A new Home screen opens recent files.",
+    "Organize pages in a grid: select several with Ctrl or Shift, then move, rotate, extract or delete them. Straighten a photo right on the page.",
+    "Fixed: Hebrew and Arabic search, straighten losing marks on other pages, and Esc no longer closes Scalpel."
   ]
 }

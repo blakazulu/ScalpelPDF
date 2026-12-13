@@ -42,6 +42,8 @@ public sealed class ActionRunner
     public ActionResult RunControl(string suite, ControlSpec spec)
     {
         _driver.EnsureSurface(spec.Surface);
+        // A control inside a toolbox tool's content: show that tool first (outside the log snapshot).
+        if (spec.Tool is { } tool) _driver.SelectTool(tool);
 
         // A control present but DISABLED in the current state legitimately cannot be actioned —
         // that is correct app behaviour, not a test failure. Skip it as a pass. The main case is

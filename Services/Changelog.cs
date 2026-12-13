@@ -12,8 +12,20 @@ namespace Scalpel.Services
 
         public static IReadOnlyList<Release> Releases { get; } = new[]
         {
-            new Release("2.3.0", "December 2026", new[]
+            new Release("3.0.0", "December 2026", new[]
             {
+                "Fixed: straightening a page no longer throws away the unsaved marks on your other pages, and you can now undo it.",
+                "Read and search, Mark up and Organize pages now have their own panels: pick a tool and its options or results show right there, with no separate window. The older commands are still under More.",
+                "Search now lives in the Read panel: a list shows every match with the words around it, and a click jumps to it. Ctrl+F opens it from anywhere.",
+                "Fixed: search counted some matches more than once. Matches are now also highlighted in Scroll view.",
+                "Fixed: search now finds Hebrew and Arabic words typed the normal way, including phrases mixed with numbers or English words.",
+                "Rotate view in Read turns the pages on screen so you can read a sideways page. The file is not changed.",
+                "Read, edit and delete the comments reviewers left, right in the Mark up panel.",
+                "Organize pages shows your pages in a grid: select several with Ctrl+click or Shift+click, then move, rotate, extract or delete them. Deleting asks in the panel first.",
+                "Clear markup now asks before it removes the marks on a page.",
+                "Fixed: clearing the marks on a page in Scroll, Two pages or Grid view now removes them from the screen right away.",
+                "Straighten a photographed page right on the page: drag the four corners to the edges of the paper.",
+                "Esc no longer closes Scalpel. It leaves full screen or puts the current tool down.",
                 "A new look. The menu on the left now lists what you want to do (read, mark up, fill and sign, organize pages, protect, make it smaller and more), and the panel on the right shows only what that task needs. Open, undo, zoom, print and save sit in a bar above the page.",
                 "A new Home screen: drop PDFs or choose files, start a quick task (sign, combine, shrink for email, add a password), or reopen a recent file from its page preview.",
                 "Fill and sign now walks you through it step by step: fill the form fields, place your signature, add the date, then save. Signing with a digital certificate is still there as an advanced option.",

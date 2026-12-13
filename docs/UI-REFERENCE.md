@@ -24,16 +24,16 @@ no document is open or the Home task is picked. Most actions do nothing until a 
 ### Tasks
 
 One radio button per task, built from `TaskCatalog.All` (style `RailTaskButton`). Picking one runs
-`SetTask(id)`: the rail marks it, and the task panel shows the task's wizard, its command list, or
-"Open a PDF first" when no document is open.
+`SetTask(id)`: the rail marks it, and the task panel shows the task's wizard, its toolbox, its
+command list, or "Open a PDF first" when no document is open.
 
 | Task | AutomationId | Group caption | Panel shows |
 |---|---|---|---|
 | Home | `RailHomeBtn` | - | Home (section 6), no panel |
-| Read and search | `RailReadBtn` | Work on this document | command list |
-| Mark up | `RailMarkUpBtn` | Work on this document | command list |
+| Read and search | `RailReadBtn` | Work on this document | toolbox, icon strip (section 4.3), commands under "More" |
+| Mark up | `RailMarkUpBtn` | Work on this document | toolbox, icon strip (section 4.4), commands under "More" |
 | Fill and sign | `RailFillSignBtn` | Work on this document | wizard (section 4.1), commands under "More" |
-| Organize pages | `RailOrganizeBtn` | Work on this document | command list |
+| Organize pages | `RailOrganizeBtn` | Work on this document | toolbox, action list (section 4.5), commands under "More" |
 | Protect and black out | `RailProtectBtn` | Before you send it | command list |
 | Make it smaller | `RailShrinkBtn` | Before you send it | wizard (section 4.2), commands under "More" |
 | Text from a scan (OCR) | `RailOcrBtn` | Before you send it | command list |
@@ -119,13 +119,19 @@ document shows the "Open a PDF first" card (button AutomationId `OpenFirstBtn`, 
 A command row (style `TaskCommandButton`) shows an icon, a title and a hint, and runs its handler
 through `RunCommand(handlerId)` (refused with a toast while a long operation runs). Rows that
 replaced an old ribbon button keep its name as their AutomationId; every other row is
-`Cmd_<handler stem>`. The armed tool's row and the shown layout's row are highlighted. The tool
-options (text size and color; highlight, draw and line swatches; AutomationId `ToolOptionsCard`)
-appear at the top of the panel while such a tool is armed.
+`Cmd_<handler stem>`. Exception: in a toolbox task, a row whose old name moved onto a toolbox
+button (the Mark up drawing tools, Crop) is `Cmd_<handler stem>` too (`Cmd_ToolHighlight`,
+`Cmd_ToolCrop`...). The armed tool's row and the shown layout's row are highlighted. In a
+command-list task the tool options (text size and color; highlight, draw and line swatches;
+AutomationId `ToolOptionsCard`) appear at the top of the panel while such a tool is armed; in Mark up
+they appear in the toolbox's options surface under the strip.
+
+Read and search, Mark up and Organize pages show these rows under the closed "More" of their toolbox
+(sections 4.3 to 4.5); Fill and sign and Make it smaller under the "More" of their wizard.
 
 | Task | Row (title) | AutomationId | Handler |
 |---|---|---|---|
-| Read and search | Find text | `Cmd_OpenSearch` | `OpenSearch_Click` (search bar, section 8) |
+| Read and search | Find text | `Cmd_OpenSearch` | `OpenSearch_Click` (shows Read with Find text selected and the box focused, section 4.3) |
 | | Page thumbnails | `Cmd_SidebarPagesTab` | `SidebarPagesTab_Click` |
 | | Bookmarks | `Cmd_SidebarOutlinesTab` | `SidebarOutlinesTab_Click` |
 | | One page | `ViewSingleBtn` | `ViewSingle_Checked` |
@@ -134,14 +140,14 @@ appear at the top of the panel while such a tool is armed.
 | | Grid | `ViewGridBtn` | `ViewGrid_Checked` |
 | | Fit to window | `ViewFitBtn` | `ViewFit_Click` |
 | Mark up | Select | `ToolSelectBtn` | `ToolSelect_Click` |
-| | Highlight | `ToolHighlightBtn` | `ToolHighlight_Click` |
-| | Add text | `ToolTextBtn` | `ToolText_Click` |
-| | Draw | `ToolDrawBtn` | `ToolDraw_Click` |
-| | Line | `ToolLineBtn` | `ToolLine_Click` |
-| | Add image | `ToolImageBtn` | `ToolImage_Click` |
-| | Comments | `Cmd_ToolsComments` | `ToolsComments_Click` |
+| | Highlight | `Cmd_ToolHighlight` | `ToolHighlight_Click` |
+| | Add text | `Cmd_ToolText` | `ToolText_Click` |
+| | Draw | `Cmd_ToolDraw` | `ToolDraw_Click` |
+| | Line | `Cmd_ToolLine` | `ToolLine_Click` |
+| | Add image | `Cmd_ToolImage` | `ToolImage_Click` |
+| | Comments | `Cmd_ToolsComments` | `ToolsComments_Click` (selects the Comments tool, section 4.4) |
 | | Measure | `Cmd_ToolsMeasure` | `ToolsMeasure_Click` |
-| | Clear markup (red) | `Cmd_ClearAnnotations` | `ClearAnnotations_Click` |
+| | Clear markup (red) | `Cmd_ClearAnnotations` | `ClearAnnotations_Click` (selects the Clear markup tool; nothing is removed until its confirm) |
 | Fill and sign (under "More") | Signature | `ToolSignatureBtn` | `ToolSignature_Click` (signature picker) |
 | | Fill from a scan | `Cmd_ToolsOcrForm` | `ToolsOcrForm_Click` |
 | | Digital certificate | `Cmd_ToolsSign` | `ToolsSign_Click` |
@@ -149,12 +155,12 @@ appear at the top of the panel while such a tool is armed.
 | | Move page down | `Cmd_MoveDown` | `MoveDown_Click` |
 | | Rotate pages | `Cmd_RotatePagesToolbar` | `RotatePagesToolbar_Click` |
 | | Add blank page | `Cmd_InsertBlankPage` | `InsertBlankPage_Click` |
-| | Delete pages (red) | `Cmd_Delete` | `Delete_Click` |
+| | Delete pages (red) | `Cmd_Delete` | `Delete_Click` (asks in a dialog, as before; the panel's Delete row asks in the panel) |
 | | Combine files | `Cmd_Merge` | `Merge_Click` |
 | | Extract pages | `Cmd_Split` | `Split_Click` |
-| | Crop | `ToolCropBtn` | `ToolCrop_Click` |
-| | Straighten | `Cmd_ToolsStraighten` | `ToolsStraighten_Click` |
-| | Rotate, scale, flip | `Cmd_ToolsTransform` | `ToolsTransform_Click` |
+| | Crop | `Cmd_ToolCrop` | `ToolCrop_Click` |
+| | Straighten | `Cmd_ToolsStraighten` | `ToolsStraighten_Click` (opens Organize's Straighten row and starts the corner pick on the canvas, section 4.5) |
+| | Rotate, scale, flip | `Cmd_ToolsTransform` | `ToolsTransform_Click` (the dialog version; the panel's row has the fields in the panel) |
 | Protect and black out | Black out | `Cmd_ToolsRedact` | `ToolsRedact_Click` |
 | | Remove hidden info | `Cmd_ToolsSanitize` | `ToolsSanitize_Click` |
 | | Add a password | `Cmd_ToolsProtect` | `ToolsProtect_Click` |
@@ -230,6 +236,97 @@ Steps: **level** > **review** > **run** > **done**.
 | | Save / Save as | `ShrinkSave`, `ShrinkSaveAs` | `Save_Click` / `SaveAs_Click`. |
 | | Not smaller | `ShrinkNotSmaller` | "It would have grown from X to Y, so nothing was changed"; no save buttons. |
 
+### Toolbox frame (Read and search, Mark up, Organize pages)
+
+`RenderToolbox` (`MainWindow.Toolbox.cs`) draws the task title and explainer, the tools, a footer tip
+and the task's command list under "More" (`WizMoreToggle`, closed by default). Each tool is a toggle
+button that also answers Invoke; its UI Automation name is the localized tool title, its help text
+the tool's hint, and its AutomationId `Tool_<TaskId>_<toolId>`, except the tools that took over an
+old ribbon name (`ToolHighlightBtn`, `ToolTextBtn`, `ToolDrawBtn`, `ToolLineBtn`, `ToolImageBtn` in
+Mark up, `ToolCropBtn` in Organize pages).
+
+| Control | AutomationId | Action |
+|---|---|---|
+| Icon strip (Read, Mark up) | `ToolStrip_<TaskId>` | Four buttons per row; one tab stop, arrow keys move (mirrored in Hebrew and Arabic), Enter or Space picks. |
+| Options surface | `ToolOptionsSurface` | Under the strip: the selected tool's title, hint (with its key, e.g. "(H)") and content. |
+| Action rows (Organize) | `Tool_Organize_<toolId>`, `ToolCropBtn` | Grouped under captions; a row opens its content under it, or acts at once; a disabled row says why. |
+| Placeholder | `ToolPlaceholder` | Fallback for a tool with no content (none in this release). |
+| Footer tip | `ToolboxTip` | One line per task (for example "Ctrl+F searches from anywhere."). |
+
+Picking a drawing tool arms it on the page; picking it again puts it down. A panel tool (Find text,
+Comments, Clear markup, an Organize row) stays picked until another one is picked. A tool armed by a
+shortcut, the tool pill or a More row is marked on the strip too, and Esc puts it down. Each
+document tab keeps its own picked panel tool.
+
+### 4.3 Read and search (`MainWindow.ReadPanel.cs`)
+
+Tools: **Find text** (`Tool_Read_search`, picked when a document opens), **Outline**
+(`Tool_Read_outline`), **Page layout** (`Tool_Read_layout`), **Rotate view** (`Tool_Read_rotate`).
+
+| Tool | Control | AutomationId | Action |
+|---|---|---|---|
+| Find text | Search box | `Search_Box` | Searches the whole document as you type (2 letters or more, after a short pause), case-insensitive. Enter / Shift+Enter: next / previous; Esc clears the box, then leaves it. |
+| | Previous / Next | `Search_Prev`, `Search_Next` | Previous / next match (Shift+F3 / F3); disabled until something is found. |
+| | Counter, summary | `Search_Counter`, `Search_Summary` | "2 of 5"; "5 matches on 3 pages", "No matches". |
+| | Results | `Search_Results`, rows `Search_Hit_<n>`, `Search_More` | One row per match: "Page N" and the words around it with the match in bold (Hebrew and Arabic in reading order). Click a row to go to that match. Up to 500 rows, then "and N more". |
+| Outline | Outline tree | `Read_OutlineTree`, `Read_OutlineNone` | The document's bookmarks; click or Enter goes to the page. "This document has no outline" when there are none. |
+| Page layout | Layout cards | `Read_Layout_Single`, `Read_Layout_Continuous`, `Read_Layout_TwoPage`, `Read_Layout_Grid` | One page, Scroll, Two pages, Grid (same handlers as the More rows). |
+| | Fit | `Read_FitWidth`, `Read_FitPage` | Fit width (`ViewFit_Click`), fit the whole page (`FitToPage`). |
+| Rotate view | Left / Right | `Read_RotateLeft`, `Read_RotateRight` | Turns the view 90 degrees (`SetViewRotation`, per tab). Display only: never saved into the file. |
+| | Note | `Read_RotateNote` | "Only changes how you see it. To turn pages in the file, use Organize pages." |
+
+Matches are highlighted on the page in every layout, Scroll included, while Find text is shown.
+Ctrl+F (from any task, also in full screen or with the panel hidden) shows Read with Find text and
+puts the cursor in the box. There is no search bar over the page any more.
+
+### 4.4 Mark up (`MainWindow.Toolbox.cs`, `MainWindow.Comments.cs`)
+
+Strip: **Highlight** (`ToolHighlightBtn`, H), **Add text** (`ToolTextBtn`, T), **Draw**
+(`ToolDrawBtn`, D), **Line** (`ToolLineBtn`, L), **Add image** (`ToolImageBtn`, I), **Comments**
+(`Tool_MarkUp_comments`), **Measure** (`Tool_MarkUp_measure`), **Clear markup**
+(`Tool_MarkUp_clear`, red).
+
+| Tool | Control | AutomationId | Action |
+|---|---|---|---|
+| Highlight, Add text, Draw, Line | Options | `TextSizeBox` and the swatch / size / opacity controls | The tool's options, as in the tool pill. |
+| Add image | Hint | - | "Click on the page to place a picture." |
+| Measure | Last reading | `MeasureReadout` | Follows the drag; the last reading stays (per tab). |
+| Comments | Summary, none | `Cmt_Summary`, `Cmt_None` | The notes reviewers left in the PDF (reading is always allowed). |
+| | Comment card | `Cmt_Card_<i>`, text `Cmt_Text_<i>` | Author, "Page N - date", the full text in its own direction. |
+| | Go to page / Edit / Delete | `Cmt_GoTo_<i>`, `Cmt_Edit_<i>`, `Cmt_Delete_<i>` | Edit opens From and Comment boxes in place (`Cmt_AuthorBox_<i>`, `Cmt_TextBox_<i>`); Delete marks the comment (click again to keep it). |
+| | Apply changes / Discard | `Cmt_Apply`, `Cmt_Discard` | Shown while there are pending edits. Apply writes them (asks for the owner password on a restricted PDF; Ctrl+Z undoes); switching tabs discards them with a message. |
+| Clear markup | Remove | `Clear_Remove` (host `Clear_Surface`) | "Remove the 3 marks on this page" (disabled with none), then asks in the panel. |
+| | Confirm card | `Clear_Confirm`, `Clear_Keep`, `Clear_ConfirmRemove` | "Remove the marks you added on page N? Undo cannot bring them back." Keep has the focus. |
+
+### 4.5 Organize pages (`MainWindow.OrganizePanel.cs`)
+
+Opening Organize pages switches the page view to Grid; leaving it brings back the layout and zoom
+from before (unless you picked another layout meanwhile). In Grid, click a page to select it,
+Ctrl+click to add or remove one, Shift+click to select a run; selected pages get an accent
+outline, and the page list follows.
+
+| Area | Control | AutomationId | Action |
+|---|---|---|---|
+| Header | Selection bar | `Org_SelectionBar`, `Org_SelCount`, `Org_SelHint` | "2 pages selected" and where the change goes, or how to pick pages. |
+| | Select all / Clear | `Org_SelectAll`, `Org_ClearSel` | |
+| Arrange | Move earlier / later | `Tool_Organize_earlier`, `Tool_Organize_later` | Moves the selected pages one place at once. Disabled with no selection, on the first / last page. |
+| | Rotate left / right | `Tool_Organize_rotateLeft`, `Tool_Organize_rotateRight` | Turns the selected pages 90 degrees in the file. |
+| | Delete pages (red) | `Tool_Organize_delete`, `Org_DeleteStart`, `Org_DeleteWhere` | "Delete 2 pages", then asks in the panel. Disabled with every page selected ("A document needs at least one page."). |
+| | Delete confirm | `Org_DeleteCard`, `Org_DeleteQuestion`, `Org_DeleteKeep`, `Org_DeleteConfirm` | "Delete pages 2, 3?"; Keep has the focus; any selection change closes the card. |
+| Add, extract or merge | Insert blank page | `Tool_Organize_insertBlank`, `Org_InsertRun`, `Org_InsertWhere` | "Insert after page N". |
+| | Combine files | `Tool_Organize_merge`, `Org_MergePick`, `Org_MergeWhere` | "Choose a PDF..." (`Merge_Click`). |
+| | Extract pages | `Tool_Organize_extract`, `Org_ExtractRun`, `Org_ExtractWhere` | "Save as a new file..." (`Split_Click`); the pages stay in this document too. |
+| Fix | Crop | `ToolCropBtn`, `Org_CropWhere` | Arms the crop tool (C); the view shows the single page while cropping and goes back to Grid after. |
+| | Straighten | `Tool_Organize_straighten`, `Org_StraightenPage`, `Org_StraightenStart` | Start covers the page view with the page and four corner handles (`StraightenOverlay`, `StraightenPicker`). |
+| | Straighten pick | `Org_StraightenDrag`, `Org_StraightenCrossed`, `Org_StraightenCancel`, `Org_StraightenApply`, `Org_StraightenWhere` | Drag the corners to the paper's edges; crossed corners disable Straighten; Esc or Cancel ends the pick. |
+| | Rotate, scale, flip | `Tool_Organize_transform`, `WizField_*`, `Org_TfApply`, `Org_TfNothing`, `Org_TfWhere` | The transform fields in the panel; Apply with nothing to do says so in the panel. |
+
+Every Organize action changes the working copy; the original file is untouched until you save.
+Restricted PDFs ask for the owner password first, as before.
+
+**Removed windows:** the Comments window (`CommentsWindow`) and the Straighten window
+(`StraightenWindow`) are gone; their work happens in the Mark up panel and on the page.
+
 ---
 
 ## 5. Page sidebar
@@ -243,7 +340,8 @@ Steps: **level** > **review** > **run** > **done**.
 | Collapse | `SidebarToggleBtn` | Collapse sidebar | `SidebarToggle_Click`. |
 
 Thumbnails (`PageList`): click to go to a page, drag to reorder, Ctrl/Shift-click to multi-select,
-right-click for the page menu (section 7).
+right-click for the page menu (section 7). The selection is shared with the Grid tiles and the
+Organize pages panel (section 4.5).
 
 ---
 
@@ -265,7 +363,8 @@ right-click for the page menu (section 7).
 ## 7. Context menus (right-click)
 
 - **Page area:** Copy text, Print, quick tool switch (Select / Text / Highlight / Draw), Rotate page
-  clockwise / counterclockwise, Delete selected (annotation), Undo last, Clear page annotations.
+  clockwise / counterclockwise, Delete selected (annotation), Undo last, Clear page annotations
+  (opens Mark up's Clear markup tool, which asks before removing anything).
 - **Page thumbnail:** Insert blank page after, Rotate clockwise / counterclockwise, Move page up /
   down, Extract page(s), Delete page(s). Acts on the multi-selection; Delete confirms first.
 - **Document tab:** see section 2.1.
@@ -273,11 +372,11 @@ right-click for the page menu (section 7).
 
 ---
 
-## 8. Search bar (Ctrl+F)
+## 8. Search (Ctrl+F)
 
-Opened by Find text (Read and search) or Ctrl+F; a floating bar over the page area. Typing searches
-the whole document (case-insensitive) and highlights matches; Enter / Shift+Enter (or F3 /
-Shift+F3) go to the next / previous match; Esc or the close button closes it.
+Search lives in the task panel since Stage 2: Ctrl+F, F3 with no search shown, and the Find text
+More row show Read and search with its Find text tool (section 4.3). The floating search bar over the
+page is gone.
 
 ---
 
@@ -344,8 +443,8 @@ it for reuse (`%LOCALAPPDATA%\Scalpel\signatures.json`) and arms it, Close disca
 | Editing | Ctrl+Z / Ctrl+Y or Ctrl+Shift+Z | Undo / Redo |
 | Editing | Ctrl+B / I / U | Bold / italic / underline while typing |
 | Editing | Delete | Delete the selected annotation |
-| Editing | Enter / Esc | Confirm / cancel text or crop; Esc first returns to Select and keeps the current task |
-| Search | Ctrl+F, Enter / Shift+Enter, F3 / Shift+F3 | Find, next / previous result |
+| Editing | Enter / Esc | Confirm / cancel text or crop; Esc leaves full screen, else cancels an open Straighten corner pick, else returns to Select and keeps the current task. Esc never closes the window |
+| Search | Ctrl+F, Enter / Shift+Enter, F3 / Shift+F3 | Find (shows Read and search with the box focused), next / previous result |
 | Search | Ctrl+A / Ctrl+C | Select all text on the page / copy the selection |
 | Help | F1, Ctrl+? | This list |
 | Help | F12 | About |

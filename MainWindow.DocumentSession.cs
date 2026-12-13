@@ -106,10 +106,22 @@ namespace Scalpel
             // PdfPig parse twice.
             public Dictionary<int, List<Scalpel.Services.TextEntryPlaceholder.Candidate>> BlankCache = [];
 
-            // Whole-document search results (PDF-space rects per page)
+            // Whole-document search results (PDF-space rects per page), shown by Read's search tool
+            // (MainWindow.Search.cs / MainWindow.ReadPanel.cs). SearchQuery (below) is what the user
+            // typed; both survive a tab switch. The results are shown only while they are fresh (same
+            // document object and query, SearchIsFresh) and are dropped on a reload (ForgetSearchResults).
             public readonly Dictionary<int, List<(double left, double bottom, double right, double top)>> SearchRects = [];
             public readonly List<int> SearchPages = [];
+            /// <summary>One entry per match, in document order (the k-th hit of a page is that page's k-th rect).</summary>
+            public readonly List<Scalpel.Services.SearchHit> SearchHits = [];
+            /// <summary>PdfPig page size (points) of each page with a match, for drawing its highlights.</summary>
+            public readonly Dictionary<int, (double w, double h)> SearchPageSizes = [];
+            /// <summary>The current match: an index into <see cref="SearchHits"/> (-1: none).</summary>
             public int SearchCursor = -1;
+            /// <summary>The document and the query the results were found for (null: no results held).</summary>
+            public PdfDocument? SearchDoc;
+            public string? SearchRanFor;
+            public bool SearchFailed;
 
             // View (restored when the tab is shown again)
             public double ZoomLevel = 1.0;
@@ -119,6 +131,49 @@ namespace Scalpel
             public double ScrollH = 0, ScrollV = 0;
             public string? SearchQuery = null;
             public DateTime LastActivated = DateTime.UtcNow;
+
+            /// <summary>Read's "Rotate view" (0, 90, 180 or 270, clockwise): a display-only turn of the
+            /// pages on screen (MainWindow.ViewMode.cs). Never written to the PDF, not persisted, back to
+            /// 0 whenever the document's pages are (re)loaded (ResetSessionContent).</summary>
+            public int ViewRotation;
+
+            /// <summary>The last finished measurement in this document ("12.3 mm / ..."), shown by Mark up's
+            /// Measure tool (MainWindow.Toolbox.cs); null until the first one.</summary>
+            public string? LastMeasurement;
+
+            /// <summary>Mark up's Comments panel (MainWindow.Comments.cs): the edits not applied yet, and
+            /// which comment cards have their edit boxes open. Kept across re-renders and tool changes in
+            /// this tab, rebuilt when the document's comments change, discarded on a tab switch.</summary>
+            public Scalpel.Services.CommentEditSet? CommentEdits;
+            public readonly HashSet<int> CommentEditorsOpen = [];
+
+            /// <summary>Organize pages (MainWindow.OrganizePanel.cs): the layout this document showed
+            /// before Organize switched it to Grid, put back when it leaves Organize unless the user
+            /// picked another layout meanwhile (SetViewMode clears it then). Null: nothing to restore.</summary>
+            public ViewMode? ViewModeBeforeOrganize;
+            /// <summary>The zoom and fit that went with <see cref="ViewModeBeforeOrganize"/>; put back with it.</summary>
+            public double ZoomBeforeOrganize = 1.0;
+            public FitMode FitModeBeforeOrganize = FitMode.None;
+            /// <summary>True from the moment Organize took this document's layout over (switched it to
+            /// Grid, or found it on Grid) until it leaves Organize again.</summary>
+            public bool InOrganizeLayout;
+            /// <summary>True while Organize shows Single page in place of its Grid because the Crop tool
+            /// is in hand; putting the tool down goes back to Grid. Not the user's own layout choice.</summary>
+            public bool OrganizeCropView;
+
+            /// <summary>The page grid's selection anchor (0-based): where the last plain or Ctrl click
+            /// landed, the far end of a Shift+click run (Services/PageSelectionModel). -1: none.</summary>
+            public int GridSelectionAnchor = -1;
+
+            /// <summary>Organize pages: the pages (0-based, sorted) its in-panel "Delete pages?" card
+            /// asks about while it is open. Dropped when the selection changes and when the tab is left.</summary>
+            public int[]? OrganizeDeleteConfirm;
+
+            /// <summary>Organize's Straighten (MainWindow.Straighten.cs): the open corner pick (page,
+            /// its rendering, the corners so far), shown over the canvas while the row is on screen.
+            /// Null: no pick. Ended by Apply, Cancel, Esc, leaving the row, task or tab, and a reload
+            /// of the pages.</summary>
+            public StraightenPick? StraightenPick;
 
             // Task Home (MainWindow.TaskRail.cs): the task shown for this document and each task's
             // half-finished wizard, kept per tab and restored on a tab switch (not persisted).
@@ -135,13 +190,19 @@ namespace Scalpel
             public string DisplayName =>
                 string.IsNullOrEmpty(OriginalPath) ? "Untitled.pdf" : System.IO.Path.GetFileName(OriginalPath);
 
-            /// <summary>A fresh session that inherits the view preferences of <paramref name="template"/>.</summary>
-            public static DocumentSession CreateLike(DocumentSession? template) => new()
+            /// <summary>A fresh session that inherits the view preferences of <paramref name="template"/>
+            /// (its own layout, not the Grid that Organize pages put on it for the time being).</summary>
+            public static DocumentSession CreateLike(DocumentSession? template)
             {
-                ZoomLevel = template?.ZoomLevel ?? 1.0,
-                FitMode = template?.FitMode ?? FitMode.None,
-                ViewMode = template?.ViewMode ?? ViewMode.Continuous,
-            };
+                if (template?.ViewModeBeforeOrganize is ViewMode before)
+                    return new() { ZoomLevel = template.ZoomBeforeOrganize, FitMode = template.FitModeBeforeOrganize, ViewMode = before };
+                return new()
+                {
+                    ZoomLevel = template?.ZoomLevel ?? 1.0,
+                    FitMode = template?.FitMode ?? FitMode.None,
+                    ViewMode = template?.ViewMode ?? ViewMode.Continuous,
+                };
+            }
         }
 
         /// <summary>The session shown in the window. Never null.</summary>
@@ -167,11 +228,14 @@ namespace Scalpel
         private Dictionary<int, List<Scalpel.Services.TextEntryPlaceholder.Candidate>> _blankCache
         { get => _s.BlankCache; set => _s.BlankCache = value; }
         private Dictionary<int, List<(double left, double bottom, double right, double top)>> _allSearchRects => _s.SearchRects;
-        private List<int> _searchResultPages => _s.SearchPages;
-        private int _searchPageCursor { get => _s.SearchCursor; set => _s.SearchCursor = value; }
         private double _zoomLevel { get => _s.ZoomLevel; set => _s.ZoomLevel = value; }
         private FitMode _fitMode { get => _s.FitMode; set => _s.FitMode = value; }
         private ViewMode _viewMode { get => _s.ViewMode; set => _s.ViewMode = value; }
         private System.Threading.CancellationTokenSource? _thumbCts { get => _s.ThumbCts; set => _s.ThumbCts = value; }
+        private string? _lastMeasurement { get => _s.LastMeasurement; set => _s.LastMeasurement = value; }
+        private int _viewRotation { get => _s.ViewRotation; set => _s.ViewRotation = value; }
+        private ViewMode? _viewModeBeforeOrganize { get => _s.ViewModeBeforeOrganize; set => _s.ViewModeBeforeOrganize = value; }
+        private int _gridSelectionAnchor { get => _s.GridSelectionAnchor; set => _s.GridSelectionAnchor = value; }
+        private StraightenPick? _straightenPick { get => _s.StraightenPick; set => _s.StraightenPick = value; }
     }
 }

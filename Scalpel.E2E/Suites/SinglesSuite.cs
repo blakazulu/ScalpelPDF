@@ -31,7 +31,12 @@ public static class SinglesSuite
          // The document-tab-strip "all tabs" chevron (MainWindow.Tabs.cs) only enters the UIA tree
          // once 7+ tabs are open - a state the flat, single-document singles scan never reaches.
          // TabsSuite opens enough tabs to exercise it directly instead.
-         "TabMoreBtn"];
+         "TabMoreBtn",
+         // The "More" toggle of a wizard or toolbox panel. EnsureSurface itself opens it for every
+         // wizard and toolbox task (the command rows live under it), so it is driven before each
+         // of those controls; JourneysSuite also opens it explicitly (fillsign:more). Since Stage 2
+         // the base state (Read, a toolbox) shows it, so the cross-check would list it otherwise.
+         "WizMoreToggle"];
 
     /// <summary>
     /// True for a control that belongs to a native Windows dialog rather than to Scalpel.

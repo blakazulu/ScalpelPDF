@@ -2,15 +2,20 @@
 
 > Single source of truth for the current UI. Every layout, component and color change must be
 > reflected here, then implemented against these values. The product spec behind it is
-> `docs/superpowers/specs/2026-12-04-task-home-redesign-design.md`; the approved visual reference is
-> `mockups/redesign-r1/3-task-home.html`. `docs/DESIGN-SYSTEM.md` still documents the `_Shared.xaml`
+> `docs/superpowers/specs/2026-12-04-task-home-redesign-design.md`; the approved visual references are
+> `mockups/redesign-r1/3-task-home.html` (stage 1) and `mockups/redesign-r2/stage2-toolbox-panels.html`
+> option B (stage 2, the toolbox panels). `docs/DESIGN-SYSTEM.md` still documents the `_Shared.xaml`
 > mechanics (fonts, icon map, type scale); its toolbar layout is superseded twice over.
 
 Task Home replaces the Office-style ribbon (mode tabs View / Edit / Pages / Sign, the Quick Access
 Toolbar and the Tools menu) with a **task rail**: the user picks what they want to do, and the panel
 on the right shows only what that task needs. Two tasks (Fill and sign, Make it smaller) are
-step-by-step **wizards**; the others show a **command list**. Every command the ribbon, QAT and Tools
-menu offered is still reachable, through exactly one task (see `TaskCatalog`). A fresh install opens
+step-by-step **wizards**; three (Read and search, Mark up, Organize pages) are **toolboxes**, a set
+of tools whose options and results show in the panel; the others show a **command list**. Wizards
+and toolboxes keep their full command list under a closed "More". Every command the ribbon, QAT and
+Tools menu offered is still reachable, through exactly one task (see `TaskCatalog`), and no stage 2
+feature opens a window any more (comments, search, delete confirm, transform and straighten all work
+in the panel or on the page). A fresh install opens
 in warm **Light + Green**. All three base themes (Dark / Light / High Contrast) and all four accents
 (Amber / Red / Green / Cyan) are kept.
 
@@ -26,9 +31,9 @@ in warm **Light + Green**. All three base themes (Dark / Light / High Contrast) 
 |              | sidebar |                document bar (56 px band)  | Step 1 of 3|
 | WORK ON THIS |         |                                           | Fill and   |
 |  Read        |         |              document canvas              | sign       |
-|  Mark up     |         |                                           | (wizard or |
-|  Fill & sign |         |          [ tool pill, when the panel      |  command   |
-|  Organize    |         |            is hidden ]                    |  list)     |
+|  Mark up     |         |                                           | (wizard,   |
+|  Fill & sign |         |          [ tool pill, when the panel      |  toolbox or|
+|  Organize    |         |            is hidden ]                    |  commands) |
 | BEFORE SEND  |         |                                           |            |
 |  Protect ... |         |                                           | Back  Next |
 | (gear)(moon) +---------+-------------------------------------------+------------+
@@ -70,13 +75,15 @@ Columns: page sidebar (`SidebarCol`, 180) | splitter (6) | canvas (`*`) | task p
   floating rounded bar (style `DocBarSurface`, inside a `Viewbox StretchDirection="DownOnly"` so it
   shrinks on narrow windows): Open (with its menu), Undo, Redo, zoom out / zoom box / zoom in, the
   "Page X of N" label, Print, Save (with its menu). It is shown only while a document is open.
-  Below it the page view (`PagePreviewPanel`) and the **tool pill** (`ToolPill`, ZIndex 101).
+  Below it the page view (`PagePreviewPanel`), the **Straighten overlay** (`StraightenOverlay`,
+  ZIndex 100, collapsed: during a corner pick it covers the page view with the page and the
+  `CornerPicker` handles, pinned left-to-right) and the **tool pill** (`ToolPill`, ZIndex 101).
 - **Tool pill**: shown when the task panel is hidden (collapsed, full screen) and a tool other than
   Select is armed or a wizard sits on a Tool step. It names the tool (or the step), carries the
   tool's compact options and, during a wizard, the step's primary button (`ToolPillPrimaryBtn`).
 - **Task panel** (`WizardPanelBorder`, `WizardBg`): the file name (`FileNameLabel`) and
-  `WizardPanelHost`, which shows the active task's wizard, its command list, or the "Open a PDF
-  first" card when the task needs a document and none is open.
+  `WizardPanelHost`, which shows the active task's wizard, its toolbox, its command list, or the
+  "Open a PDF first" card when the task needs a document and none is open.
 
 ### Home (columns 0-2 of the content, ZIndex 50) - `HomeView`
 
@@ -180,7 +187,11 @@ Light or dark button switches Dark to Light, and Light or High Contrast to Dark.
 | `WizardChoiceCard` | RadioButton | Choice card on a Choose step: icon tile, title, hint. Checked `AccentDim` + `Accent` border. |
 | `WizardPrimaryButton` | Button | 40 px `Accent` fill, `TextOnAccent` text, hover `AccentText`, focus ring. |
 | `WizardSecondaryButton` | Button | 40 px outlined (`LineSoft`): Back, Cancel, Save as. |
-| `WizardMoreToggle` | ToggleButton | The "More" header above a wizard's command list (collapsed by default). |
+| `WizardMoreToggle` | ToggleButton | The "More" header above a wizard's or toolbox's command list (collapsed by default). |
+| `ToolStripButton` | ToggleButton | One tool of a toolbox icon strip (Read, Mark up): glyph over a short label. Checked: `Accent` border 1.5, `AccentDim` fill, `AccentText`. `Tag="Danger"` keeps `DangerRed` text, also when checked. Keyboard focus is a separate outer `Accent` ring, so focus and selection both show in High Contrast. |
+| `ToolOptionsSurface` | Border | The one card under a strip with the selected tool's title, hint and content (`StepBg`, `StepActiveBorder`). |
+| `ActionRowButton` | ToggleButton | One row of a grouped action list (Organize): icon tile, title, hint line. Checked (open) `AccentDim` + `Accent` border; disabled rows dim; focus ring. |
+| `PanelGroupCaption` | TextBlock | The small caption over a group of action rows ("Arrange", "Fix"). |
 | `TaskCommandButton` | Button | Command row: icon tile, title, hint (danger rows in `DangerRed`). The armed tool's or shown layout's row is marked `AccentDim` + `Accent`. |
 | `DocBarSurface` | Border | The floating document bar: `DocBarBg`, `LineSoft` border, shadow. |
 | `DocBarButton` | Button | 32 x 32 icon button on the document bar. |
@@ -202,16 +213,20 @@ Automation name, so a screen reader says the command, not the icon glyph.
 ## 5. Code-behind contract
 
 The frame lives in `MainWindow.TaskRail.cs` (rail, panel, document bar, tool pill),
-`MainWindow.Wizard.cs` (the wizard renderer), `MainWindow.Home.cs`, and one file per wizard
-(`MainWindow.Wizard.FillSign.cs`, `MainWindow.Wizard.Shrink.cs`). The model is WPF-free and unit
-tested, in `Services/Wizards/`.
+`MainWindow.Wizard.cs` (the wizard renderer), `MainWindow.Toolbox.cs` (the toolbox renderer),
+`MainWindow.Home.cs`, one file per wizard (`MainWindow.Wizard.FillSign.cs`,
+`MainWindow.Wizard.Shrink.cs`) and one per toolbox's content (`MainWindow.ReadPanel.cs`,
+`MainWindow.Comments.cs` for Mark up's Comments and Clear markup, `MainWindow.OrganizePanel.cs`;
+Mark up's drawing options, Add image and Measure are registered in `MainWindow.Toolbox.cs`). The
+model is WPF-free and unit tested, in `Services/Wizards/`.
 
 ### Tasks and commands
 
 - **`TaskCatalog`** (`Services/Wizards/TaskCatalog.cs`): `TaskCatalog.All` is the rail, in order.
   The types (`TaskId`, `TaskDefinition`, `StepKind`, `RailGroup`) are in `Services/Wizards/WizardModel.cs`.
   Each `TaskDefinition` has an `Id` (`TaskId`), a rail `Group`, `TitleKey` `Str_Task_{Id}_Title`,
-  `ExplainerKey`, `Icon`, `NeedsDocument`, and `Steps` (empty for a command-list task).
+  `ExplainerKey`, `Icon`, `NeedsDocument`, `Steps` (empty unless a wizard), and for a toolbox
+  `Tools`, `Layout` and `DefaultToolId` (see "The toolbox engine").
   `TaskCatalog.Commands(id)` is the task's command list; a `CommandEntry.Id` is the **name of the
   existing click handler** (for example `ToolsCompress_Click`), and its strings are
   `Str_Cmd_{stem}_Title` / `_Hint`. Every handler appears in exactly one task. `ForLegacyMode`
@@ -228,13 +243,20 @@ tested, in `Services/Wizards/`.
   replace an old ribbon button, which keep its name as their AutomationId (`ToolSelectBtn`,
   `ToolTextBtn`, `ToolHighlightBtn`, `ToolDrawBtn`, `ToolLineBtn`, `ToolImageBtn`, `ToolCropBtn`,
   `ToolSignatureBtn`, `ViewSingleBtn`, `ViewContinuousBtn`, `ViewTwoPageBtn`, `ViewGridBtn`,
-  `ViewFitBtn`; `LegacyAutomationIds`). Rows also carry their localized title as UIA Name.
+  `ViewFitBtn`; `LegacyAutomationIds`). In a toolbox, the legacy name of a tool that has a toolbox
+  button (the Mark up drawing tools, Crop; `ToolLegacyHandlers`) moves onto that button, and its
+  More row becomes `Cmd_{stem}` (`Cmd_ToolText`, `Cmd_ToolCrop`), so no id appears twice. Rows also
+  carry their localized title as UIA Name.
 - **Per-document state**: the task and every wizard's state live on the session
   (`DocumentSession.Wizards`, a `WizardSessionState`), so each tab keeps its own task and wizard
   progress across tab switches.
 - **Tool shortcuts** (ruling R10): a tool key arms the tool and shows the task that lists it
-  (`TaskForTool`: Signature is under Fill and sign, Crop under Organize, the rest under Mark up).
-  Esc arms Select and keeps the current task.
+  (`TaskForTool`: Signature is under Fill and sign, Crop under Organize, the rest under Mark up),
+  and the toolbox strip marks it. Ctrl+F shows Read with Find text and focuses its box
+  (`ShowReadSearch`).
+- **Esc** (owner ruling, stage 2): leaves full screen; else cancels an open Straighten corner pick;
+  else puts an armed tool down (Select) and keeps the current task; else does nothing and leaves the
+  key to the focused control. **Esc never closes the window.**
 
 ### The wizard engine
 
@@ -296,6 +318,107 @@ be unit tested.
   Ruling R15: a result that is not smaller is thrown away and the document is left as it was; the
   done step says so and offers no save.
 
+### The toolbox engine
+
+A toolbox is the second panel shape next to steps (stage 2): a set of tools, one of which can be
+selected, with the selected tool's options or results shown in the panel.
+
+Model (`Services/Wizards/`, WPF-free, unit tested in `ToolboxModelTests` and `ToolboxViewTests`):
+
+- `PanelLayout { Steps, IconStrip, ActionList }` on `TaskDefinition.Layout`. `IconStrip`: a grid of
+  icon buttons (four per row) with one options surface under it (Read, Mark up). `ActionList`:
+  grouped rows, the open row's content right under it (Organize pages).
+- `ToolboxTool(Id, TitleKey, HintKey, Icon, ShortcutText, Danger, GroupKey, ArmsCanvasTool)`; the
+  task's list is `TaskDefinition.Tools` (`IsToolbox` when non-empty), set with `WithTools(...)` in
+  `TaskCatalog`. Strings: `Str_Tool_{Task}_{toolId}_Title` / `_Hint`, group captions `Str_Org_Group_*`,
+  footer tip `Str_Toolbox_{Task}_Tip`. `TaskCatalog.ToolFor(task, id)` looks one up.
+- `WizardState.SelectedToolId` / `SelectedTool`, starting at `TaskDefinition.DefaultToolId` (Read:
+  `search`; Mark up and Organize: none). `SelectTool(id)` (null deselects, an unknown id changes
+  nothing) and `ClearArmedTool()` (deselects only a tool with `ArmsCanvasTool`). The state is per
+  session, so each tab keeps its own selected tool.
+- `ToolboxView`: every decision the renderer makes: `StripColumns`, `NextIndex` (arrow keys, mirrored
+  for right-to-left), `ToolForCanvasTool` / `CanvasToolName` (which tool arms which `EditTool`),
+  `Activate` (`Arm`, `PutDown`, `Select`, `Deselect`, `Keep`), `PutsDownCanvasToolFirst`,
+  `SyncToCanvasTool` and `PutsDownCanvasToolOnSwitch` (tab switches, below), `TipKey`.
+
+Renderer (`MainWindow.Toolbox.cs`): **`RenderToolbox(WizardState)`** rebuilds the panel from the
+state every time: title and explainer, the strip or the grouped rows, the selected tool's content,
+the footer tip and the command list under "More" (ruling R1). `RenderTaskPanel` calls it for a
+toolbox task with a document; `RefreshToolbox(session)` redraws only when that session's toolbox is
+on screen. Strip buttons and rows are toggles (`ToolStripButton`, `ActionRowButton`) whose peer also
+answers Invoke; AutomationId `Tool_{TaskId}_{toolId}` (or the legacy name, see above), UIA Name =
+the localized title, HelpText = the hint. Tasks plug in through these hooks, all keyed by `TaskId`
+and registered from `InitToolbox` (called by `InitTaskFrame`):
+
+- **`RegisterToolContent(task, toolId, build, teardown = null)`**: what a tool shows, built on every
+  render (in the options surface, or under its row). The id `ToolboxHeaderId` (`"@header"`) is content
+  drawn above an action list (Organize's selection bar). **Lifetime**: the same contract as
+  `RegisterStepContent`: before every re-render and whenever the panel stops showing the toolbox
+  (another task, Home, a tab switch from `DeactivateSession` while `_s` is still the content's own
+  session), `teardown(state, content)` runs exactly once and an `IDisposable` content is disposed;
+  exceptions are logged (`toolbox.content.teardown_fail`). Content must drop its references to
+  on-screen controls there (Read's search box, the outline tree, the Measure readout) and must never
+  show another document's data: closures capture `var s = _s` and check `ReferenceEquals(s, _s)`.
+- **`RegisterToolAction(task, toolId, action)`**: a one-click tool. A click, Enter or Space runs the
+  action at once (refused with the busy toast while `_longOps.IsBusy`, the canvas tool put down first
+  where `PutsDownCanvasToolFirst`) and the tool is never selected (Organize's Move earlier / later,
+  Rotate left / right).
+- **`RegisterToolRowState(task, state)`**: for an action list, asked for every row on every render:
+  `ToolRowState(Enabled, Hint)`. A disabled row shows folded and its hint says why (Organize uses
+  `OrganizeAvailability`: nothing selected, the first or last page, every page selected).
+- A tool with no registered content shows the drawing options for Highlight, Add text, Draw and Line
+  (`_toolOptionsSlot`, filled by `RefreshToolOptions` without its card), nothing for another arming
+  tool (Crop), and the `ToolPlaceholder` text otherwise.
+
+Tools and the canvas: a tool with `ArmsCanvasTool` is selected exactly while its canvas tool is in
+hand. `ActivateTool` maps a click through `ToolboxView.Activate` to `SetTool(kind)` (via
+`CanvasToolFor`) or `SetTool(Select)`, and `SetTool` ends with `SyncToolboxToTool`, so a tool armed
+any other way (shortcut, tool pill, More row, context menu, Esc) marks or unmarks the strip too.
+On a tab switch the armed canvas tool is window-wide: `BindSessionToUi` asks
+`PutsDownCanvasToolOnSwitch`, which puts it down when the incoming tab has a panel tool of the
+owning task picked (Comments, Clear markup, an Organize row) and otherwise marks it on the incoming
+strip. Tool clicks are refused while a long operation runs. Every handler is still a
+`RunCommand` entry: the panels call the same "do" methods the More rows' handlers call, and the
+handlers keep their old behaviour (the More rows' Delete and Transform still use their dialogs).
+
+**Adding a toolbox tool**: add a `ToolboxTool` to the task's list in `TaskCatalog` and its
+`Str_Tool_*` strings to every locale; register its content, action or row state from the task's
+`Init...` method; give its controls AutomationIds; add the strip button (and any always-shown panel
+control) to `Scalpel.E2E/Catalog/Catalog.cs`, which `CatalogTests` checks. Keep the decisions in the
+model or in `ToolboxView` so they can be unit tested.
+
+### The three toolboxes
+
+- **Read and search** (`MainWindow.ReadPanel.cs`, icon strip): Find text (search as you type with a
+  short pause, previous / next, a counter, and a result list with one row per match and the words
+  around it, Hebrew and Arabic in reading order; highlights on the page in every layout), Outline
+  (the bookmark tree), Page layout (the four layout cards plus Fit width / Whole page) and Rotate
+  view (`DocumentSession.ViewRotation`, a `LayoutTransform` on the page area: display only, never
+  saved, reset on every reload). Search state is per session (`SearchQuery`, results kept fresh per
+  document and query); `SearchService` returns one `SearchHit` per match (`SearchResult.Hits`,
+  snippets from `SearchSnippet`).
+- **Mark up** (`MainWindow.Toolbox.cs`, `MainWindow.Comments.cs`, icon strip): Highlight, Add text,
+  Draw, Line, Add image, Comments, Measure, Clear markup. Comments edits the notes reviewers left in
+  the panel (pending edits in a `CommentEditSet` on `DocumentSession.CommentEdits`, applied through
+  the unchanged `ApplyCommentEdits`, dropped with a message on a tab switch); Clear markup asks in
+  the panel before `ClearPageMarks` (the page context menu's Clear opens it too); Measure keeps the
+  last reading per session (`DocumentSession.LastMeasurement`).
+- **Organize pages** (`MainWindow.OrganizePanel.cs`, action list): a selection bar, then Arrange
+  (Move earlier / later and Rotate on the whole selection, Delete with an in-panel Keep / Delete card
+  bound to the exact selection, `DocumentSession.OrganizeDeleteConfirm`), Add, extract or merge
+  (Insert blank page, Combine files, Extract pages) and Fix (Crop, Straighten, Rotate, scale, flip
+  with its fields in the panel, `TransformOptions`). Entering Organize switches the view to Grid and
+  leaving restores the layout, zoom and fit from before (`ViewModeBeforeOrganize`,
+  `ZoomBeforeOrganize`, `FitModeBeforeOrganize`), unless the user picked a layout meanwhile; arming
+  Crop shows the single page and putting it down goes back to Grid. Grid tiles select pages with
+  click, Ctrl and Shift (`PageSelectionModel`, anchor `GridSelectionAnchor`) and get an `Accent`
+  outline. **Straighten** happens on the page: Start renders the page into `StraightenOverlay` with a
+  `CornerPicker` (four handles, `CornerPickerMath` for defaults, clamping and the convexity check);
+  Apply runs the unchanged `PerspectiveWarp` under `_longOps`; Esc, Cancel, another row, task or tab,
+  or a page reload ends the pick (`DocumentSession.StraightenPick`).
+
+The Comments window (`CommentsWindow`) and the Straighten window (`StraightenWindow`) were removed.
+
 ### Other contracts kept from before
 
 - Zoom: `ZoomBox` (looked up by `FindName("ZoomBox")`), `ZoomOutBtn`, `ZoomInBtn`,
@@ -303,7 +426,8 @@ be unit tested.
 - `SetTool` and `SetViewMode` still drive the tools and layouts; the command rows show the active
   one (`HighlightActiveCommands`).
 - The tool options (text size and color, highlight and draw swatches) render into the task panel's
-  options slot (`ToolOptionsCard`) or into the tool pill, never as floating bars.
+  options slot (`ToolOptionsCard`; in Mark up's toolbox without the card, inside the options
+  surface) or into the tool pill, never as floating bars.
 
 ---
 
@@ -353,6 +477,8 @@ stays legible in the taskbar and alt-tab. Task Home did not change the icon.
 
 Non-shipping HTML references (kept for comparison, not built into the app):
 - `mockups/redesign-r1/` - the Task Home round (`3-task-home.html` is the approved direction).
+- `mockups/redesign-r2/stage2-toolbox-panels.html` - the stage 2 toolbox panels (option B, the icon
+  strip, chosen 2026-12-05; its Organize panel is the one built).
 - `design-mockups/5-ribbon-clinical.html` - the previous ribbon UI reference.
 - `design-mockups/store/shot.html` - theme-parametrised screen used to render the store screenshots.
 - `design-mockups/logo/` - `concepts.html` (the 3 logo directions), `chosen.html`, `master.html`,

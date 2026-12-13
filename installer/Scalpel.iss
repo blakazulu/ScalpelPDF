@@ -30,7 +30,7 @@
 
 #define AppName        "Scalpel"
 #ifndef AppVersion
-  #define AppVersion   "2.2.1"
+  #define AppVersion   "3.0.0"
 #endif
 #define AppPublisher   "Liraz Amir"
 #define AppExe         "Scalpel.exe"

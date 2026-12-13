@@ -305,6 +305,7 @@ namespace Scalpel
             var stepPart = new StackPanel();
             if (BuildStepBody(state, step) is { } stepBody) stepPart.Children.Add(stepBody);
             _toolOptionsSlot = new ContentControl { Focusable = false, IsTabStop = false };
+            _toolOptionsBareFor = null;   // a wizard shows the options in their own card
             stepPart.Children.Add(_toolOptionsSlot);
             if (!string.IsNullOrEmpty(state.Error)) stepPart.Children.Add(BuildErrorBanner(state.Error!));
             stepPart.Margin = new Thickness(0, 0, 0, 10);
@@ -670,10 +671,13 @@ namespace Scalpel
         }
 
         /// <summary>The task's command list under the wizard (ruling R1), folded under "More".</summary>
-        private FrameworkElement BuildMoreSection(TaskId id, IReadOnlyList<CommandEntry> commands, bool running)
+        /// <param name="keepsLegacyId">For a toolbox: false for the rows whose old ribbon AutomationId
+        /// moved onto a toolbox button (see BuildCommandRow). Null keeps every row's own id.</param>
+        private FrameworkElement BuildMoreSection(TaskId id, IReadOnlyList<CommandEntry> commands, bool running,
+            Func<string, bool>? keepsLegacyId = null)
         {
             var list = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
-            foreach (var cmd in commands) list.Children.Add(BuildCommandRow(cmd));
+            foreach (var cmd in commands) list.Children.Add(BuildCommandRow(cmd, keepsLegacyId?.Invoke(cmd.Id) ?? true));
             bool open = _moreExpanded.Contains(id);
             list.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
 

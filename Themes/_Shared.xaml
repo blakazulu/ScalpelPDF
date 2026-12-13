@@ -778,6 +778,130 @@
         </Setter>
     </Style>
 
+    <!-- ToolStripButton: one tool in a toolbox task's icon strip (Read, Mark up; MainWindow.Toolbox.cs).
+         ToggleButton; Content = glyph + short label (built in code). IsChecked = the selected tool (accent
+         border + accent wash). Tag="Danger" paints its text DangerRed, selected or not. Keyboard focus is an outer Accent ring, so
+         a focused selected tool still shows both (High Contrast too). -->
+    <Style x:Key="ToolStripButton" TargetType="ToggleButton">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource LineSoft}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextInk2}"/>
+        <Setter Property="FontFamily" Value="{DynamicResource FontUI}"/>
+        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="FontWeight" Value="Medium"/>
+        <Setter Property="MinHeight" Value="60"/>
+        <Setter Property="Padding" Value="3,7"/>
+        <Setter Property="Margin" Value="3"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Grid>
+                        <Border x:Name="Ring" CornerRadius="13" Margin="-3" BorderBrush="{DynamicResource Accent}"
+                                BorderThickness="2" Visibility="Collapsed"/>
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1" CornerRadius="11" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"
+                                              RecognizesAccessKey="False"/>
+                        </Border>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource StepActiveBg}"/>
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource StepActiveBorder}"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentDim}"/>
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                            <Setter TargetName="Bd" Property="BorderThickness" Value="1.5"/>
+                            <Setter Property="Foreground" Value="{DynamicResource AccentText}"/>
+                        </Trigger>
+                        <!-- After IsChecked on purpose: a selected danger tool (Clear) keeps its red text. -->
+                        <Trigger Property="Tag" Value="Danger">
+                            <Setter Property="Foreground" Value="{DynamicResource DangerRed}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ToolOptionsSurface: the one card under a toolbox strip that holds the selected tool's options
+         (title, hint, then the tool's own content). -->
+    <Style x:Key="ToolOptionsSurface" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource StepBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource StepActiveBorder}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="12"/>
+        <Setter Property="Padding" Value="14,12,14,14"/>
+        <Setter Property="Margin" Value="0,8,0,4"/>
+    </Style>
+
+    <!-- ActionRowButton: one action of a grouped action list (Organize). ToggleButton; Content = icon tile +
+         title + hint (built in code). IsChecked = the open row, whose content shows right under it. Keyboard
+         focus is an outer Accent ring. -->
+    <Style x:Key="ActionRowButton" TargetType="ToggleButton">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextInk}"/>
+        <Setter Property="FontFamily" Value="{DynamicResource FontUI}"/>
+        <Setter Property="FontSize" Value="13.5"/>
+        <Setter Property="Padding" Value="10,9"/>
+        <Setter Property="Margin" Value="0,0,0,4"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Grid>
+                        <Border x:Name="Ring" CornerRadius="12" Margin="-2" BorderBrush="{DynamicResource Accent}"
+                                BorderThickness="2" Visibility="Collapsed"/>
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1" CornerRadius="10" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"
+                                              RecognizesAccessKey="False"/>
+                        </Border>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource RailItemHover}"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentDim}"/>
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- PanelGroupCaption: the small caption over a group of action rows ("Arrange", "Fix"). -->
+    <Style x:Key="PanelGroupCaption" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource FontUI}"/>
+        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextInk3}"/>
+        <Setter Property="Margin" Value="4,12,4,6"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+
     <!-- DocBarSurface: the floating document bar (undo/redo, zoom, page, print/save) over the canvas. -->
     <Style x:Key="DocBarSurface" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource DocBarBg}"/>

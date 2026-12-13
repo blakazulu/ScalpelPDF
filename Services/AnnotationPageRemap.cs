@@ -76,6 +76,18 @@ namespace Scalpel.Services
             return map;
         }
 
+        /// <summary>Mapping for replacing page <paramref name="page"/> with new content (Straighten:
+        /// a picture of the page with its own marks already burned in). Every other page keeps its
+        /// index; the replaced page maps to -1, so its overlays, render dims and annotation-level
+        /// undo entries are dropped rather than drawn a second time over the picture. An
+        /// out-of-range <paramref name="page"/> gives the identity.</summary>
+        public static List<int> ForReplacePage(int pageCount, int page)
+        {
+            var map = Enumerable.Range(0, pageCount).ToList();
+            if (page >= 0 && page < pageCount) map[page] = -1;
+            return map;
+        }
+
         /// <summary>Mapping for inserting one blank page at index <paramref name="at"/> of a document
         /// that had <paramref name="pageCount"/> pages. The new page maps to -1.</summary>
         public static List<int> ForInsert(int pageCount, int at)

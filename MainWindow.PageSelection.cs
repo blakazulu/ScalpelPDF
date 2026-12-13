@@ -73,13 +73,143 @@ namespace Scalpel
             _pageJumpBox.SelectAll();
         }
 
+        // ------------------------------------------------------------
+        // Page grid selection: click, Ctrl+click, Shift+click on the tiles drive the page list's own
+        // selection (so the sidebar, Organize's rows and every page action see the same pages), and
+        // the selected tiles carry an accent outline. The math is Services/PageSelectionModel.
+        // ------------------------------------------------------------
+
+        /// <summary>True while a grid click writes the page list selection (its anchor stays then).</summary>
+        private bool _applyingGridSelection;
+
+        /// <summary>Tag of the outline Border laid over a selected grid tile.</summary>
+        private const string GridSelectionOutlineTag = "@gridSelection";
+
+        /// <summary>
+        /// A click (Select tool, not on an annotation) on the tile of page <paramref name="page"/>.
+        /// In Grid the modifier keys pick the selection; in the other layouts it shows that page, as before.
+        /// </summary>
+        private void PageTileClicked(int page)
+        {
+            if (_viewMode != ViewMode.Grid || _doc is null) { PageList.SelectedIndex = page; return; }
+            var mods = Keyboard.Modifiers;
+            var kind = PageSelectionModel.KindFor((mods & ModifierKeys.Control) != 0, (mods & ModifierKeys.Shift) != 0);
+            int anchor = _gridSelectionAnchor >= 0 ? _gridSelectionAnchor : PageList.SelectedIndex;
+            var result = PageSelectionModel.Click(_doc.PageCount, SelectedPageIndices(), anchor, page, kind);
+            _applyingGridSelection = true;
+            // A plain click goes through the same exact-set path: setting SelectedIndex to the page that
+            // is already the current one changes nothing in WPF, so the other selected pages would stay.
+            try { ApplyPageListSelection(result.Selected); }
+            finally { _applyingGridSelection = false; }
+            _gridSelectionAnchor = result.Anchor;
+        }
+
+        /// <summary>
+        /// Makes the page list's selection exactly <paramref name="pages"/> (0-based), changing only what
+        /// differs: the missing pages are added before the extra ones are removed, so the selection never
+        /// passes through empty. Afterwards the current page (SelectedIndex) is always one of the selected
+        /// pages whenever any are selected.
+        /// </summary>
+        private void ApplyPageListSelection(IReadOnlyList<int> pages)
+        {
+            try
+            {
+                var want = new HashSet<int>(pages.Where(i => i >= 0 && i < PageList.Items.Count));
+                if (want.Count == 0) { PageList.UnselectAll(); return; }
+                var have = new HashSet<int>(SelectedPageIndices());
+                foreach (int i in want.OrderBy(i => i))
+                    if (!have.Contains(i)) PageList.SelectedItems.Add(PageList.Items[i]);
+                foreach (var item in PageList.SelectedItems.Cast<object>().ToList())
+                    if (item is PageThumbnailVm vm && !want.Contains(vm.PageIndex)) PageList.SelectedItems.Remove(item);
+                EnsureCurrentPageSelected();
+            }
+            catch { }
+        }
+
+        /// <summary>
+        /// Pages are selected but none is the current page (SelectedIndex -1, e.g. after the current one
+        /// was Ctrl-clicked off): make the first selected page current and keep the rest selected.
+        /// </summary>
+        private void EnsureCurrentPageSelected()
+        {
+            if (PageList.SelectedIndex >= 0 || PageList.SelectedItems.Count == 0) return;
+            var keep = SelectedPageIndices();
+            PageList.SelectedIndex = keep[0];   // clears the rest of the selection
+            for (int k = 1; k < keep.Count; k++)
+                PageList.SelectedItems.Add(PageList.Items[keep[k]]);
+        }
+
+        /// <summary>Puts the accent outline on the selected grid tiles and takes it off the rest (off everywhere outside Grid).</summary>
+        private void RefreshGridSelectionHighlight()
+        {
+            try
+            {
+                bool grid = _viewMode == ViewMode.Grid && _doc is not null;
+                var selected = grid ? new HashSet<int>(SelectedPageIndices()) : [];
+                double t = GridOutlineThickness();
+                if (_annotationCanvas.Parent is Grid primary && _annotationCanvas.Tag is int p0)
+                    SetGridOutline(primary, grid && selected.Contains(p0), t);
+                foreach (var child in _pageContentPanel.Children)
+                    if (child is Border tile && tile.Tag is int pi && tile.Child is Grid g)
+                        SetGridOutline(g, grid && selected.Contains(pi), t);
+            }
+            catch { }
+        }
+
+        private bool _gridHighlightQueued;
+
+        /// <summary>The outlines once a burst of selection changes (a Shift+click run adds one page at a time) is over.</summary>
+        private void QueueGridSelectionHighlight()
+        {
+            if (_gridHighlightQueued) return;
+            if (_viewMode != ViewMode.Grid) return;   // SetViewMode takes the outlines off when it leaves Grid
+            _gridHighlightQueued = true;
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() =>
+            {
+                _gridHighlightQueued = false;
+                RefreshGridSelectionHighlight();
+            }));
+        }
+
+        /// <summary>About 3 screen pixels whatever the grid's zoom (the tiles sit under its ScaleTransform).</summary>
+        private double GridOutlineThickness() => Math.Min(60, 3.0 / Math.Max(0.05, _zoomLevel));
+
+        /// <summary>Shows (creating it once) or hides the outline over one tile's page grid.</summary>
+        private static void SetGridOutline(Grid pageGrid, bool on, double thickness)
+        {
+            Border? outline = null;
+            foreach (var c in pageGrid.Children)
+                if (c is Border b && Equals(b.Tag, GridSelectionOutlineTag)) { outline = b; break; }
+            if (!on)
+            {
+                if (outline is not null) outline.Visibility = Visibility.Collapsed;
+                return;
+            }
+            if (outline is null)
+            {
+                outline = new Border { Tag = GridSelectionOutlineTag, IsHitTestVisible = false, Background = null };
+                outline.SetResourceReference(Border.BorderBrushProperty, "Accent");
+                pageGrid.Children.Add(outline);
+            }
+            outline.BorderThickness = new Thickness(thickness);
+            outline.Visibility = Visibility.Visible;
+        }
+
         private void PageList_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            // Organize pages acts on the selection: its rows and "N pages selected" follow every
+            // change, including deselecting (MainWindow.OrganizePanel.cs).
+            QueueOrganizeRefresh();
+            // A selection made in the page list (or by an action) starts the grid's next Shift+click
+            // run from the current page.
+            if (!_applyingGridSelection) _gridSelectionAnchor = -1;
+            QueueGridSelectionHighlight();
             if (PageList.SelectedIndex >= 0)
             {
                 CommitActiveTextBox();
                 ClearSelection();
                 ClearTextSelection();
+                _clearSurfaceRefresh?.Invoke();   // Mark up's Clear counts the marks of the page shown
                 if (_viewMode == ViewMode.Continuous)
                 {
                     _pageJumpBox.Text = (PageList.SelectedIndex + 1).ToString();
@@ -111,10 +241,7 @@ namespace Scalpel
                 ApplyZoom();
                 // Update page jump box
                 _pageJumpBox.Text = (PageList.SelectedIndex + 1).ToString();
-                // Re-highlight search results on this page if a search is active
-                if (_searchBar is not null && _searchBar.Visibility == Visibility.Visible
-                    && _allSearchRects.Count > 0)
-                    HighlightSearchResultsOnCurrentPage();
+                // (Search highlights are redrawn by RenderAllAnnotations, called from RenderPage.)
             }
         }
 

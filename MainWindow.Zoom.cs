@@ -138,6 +138,18 @@ namespace Scalpel
                 return;
             }
 
+            // Rotate view turned sideways: Scroll and Grid now run across the screen, so the wheel
+            // moves along them (wheel down goes on to the next pages: leftwards at 90 degrees, where
+            // the first page is on the right, rightwards at 270).
+            if (ViewSideways && _viewMode is ViewMode.Continuous or ViewMode.Grid)
+            {
+                e.Handled = true;
+                double step = e.Delta / 120.0 * WheelScrollAmount();
+                double h = PagePreviewPanel.HorizontalOffset + (_viewRotation == 90 ? step : -step);
+                PagePreviewPanel.ScrollToHorizontalOffset(Math.Max(0, h));
+                return;
+            }
+
             // Regular scroll. Continuous view is one long scroll and never flips. In the other
             // views the wheel scrolls within a page taller than the viewport, and once it is at
             // the bottom (or top), one more deliberate notch moves to the next (or previous)
@@ -184,6 +196,7 @@ namespace Scalpel
                 st.ScaleY = _zoomLevel;
             }
             SyncZoomBox();   // keep the toolbar box in step (FitToWidth/FitToPage don't call SetZoom)
+            if (_viewMode == ViewMode.Grid) RefreshGridSelectionHighlight();   // outline width follows the zoom
             // Recalculate how many pages fit after zoom changes.
             // Use RefreshPageView so link overlays are re-added after RenderAdditionalPages
             // calls ClearSecondaryPages (which wipes them).
@@ -225,7 +238,7 @@ namespace Scalpel
         {
             if (n < 1) n = 1;
             double rdW = _annotationCanvas.Width > 0 ? _annotationCanvas.Width : 1583;
-            double vw  = PagePreviewPanel.ActualWidth;   // SAME width + slot the layout uses
+            double vw  = ViewportAcross();   // SAME width + slot the layout uses (screen height when the view is sideways)
             if (vw <= 0 || rdW <= 0) return _zoomLevel;
             // RenderAdditionalPages lays out pages in slots of (rdW + 12) within (ActualWidth - 24);
             // invert that so "fit n" produces exactly n columns with no gap.
@@ -235,7 +248,7 @@ namespace Scalpel
         private void GridZoomStep(bool zoomOut)
         {
             double rdW = _annotationCanvas.Width > 0 ? _annotationCanvas.Width : 1583;
-            double vw  = PagePreviewPanel.ActualWidth;
+            double vw  = ViewportAcross();
             if (vw <= 0 || rdW <= 0) { SetZoom(zoomOut ? _zoomLevel - ZoomStep : _zoomLevel + ZoomStep); return; }
             // Current columns, computed the SAME way RenderAdditionalPages computes pagesPerRow.
             int curN = Math.Max(1, (int)Math.Floor((vw - 24.0) / (_zoomLevel * (rdW + 12.0))));
@@ -371,8 +384,11 @@ namespace Scalpel
             if (_viewMode == ViewMode.Continuous)
             {
                 if (_continuousPageW <= 0) return;
+                // Turned sideways (Rotate view), a page's on-screen width is its height.
+                double acrossW = ViewSideways ? ContinuousPageDipHeight(PageList.SelectedIndex) : _continuousPageW;
+                if (acrossW <= 0) return;
                 _fitMode   = FitMode.Width;
-                _zoomLevel = Math.Max(ZoomMin, Math.Min(ZoomMax, viewW / _continuousPageW));
+                _zoomLevel = Math.Max(ZoomMin, Math.Min(ZoomMax, viewW / acrossW));
                 ApplyZoom();
                 int ci = PageList.SelectedIndex;
                 if (ci >= 0 && _doc != null)
@@ -388,17 +404,32 @@ namespace Scalpel
             // divides by zoomFactor, so the two cancel out. Use dipW directly.
             int idx = PageList.SelectedIndex;
             double dipW = (idx >= 0 && _renderDims.TryGetValue(idx, out var dimsW))
-                ? dimsW.w
+                ? (ViewSideways ? dimsW.h : dimsW.w)   // turned sideways, the page's height lies across
                 : (PageImage.ActualWidth > 0 ? PageImage.ActualWidth : 1);
             if (dipW <= 0) return;
             // Two Page mode shows two pages side by side — each page gets roughly half
-            // the viewport width (minus a small gap between pages).
-            double slotW = _viewMode == ViewMode.TwoPage ? (viewW - 12) / 2 : viewW;
+            // the viewport width (minus a small gap between pages). Turned sideways they are
+            // one above the other, so each gets the whole width.
+            double slotW = _viewMode == ViewMode.TwoPage && !ViewSideways ? (viewW - 12) / 2 : viewW;
             _fitMode = FitMode.Width;
             _zoomLevel = Math.Max(ZoomMin, Math.Min(ZoomMax, slotW / dipW));
             ApplyZoom();
             if (idx >= 0 && _doc != null)
                 SetStatus(string.Format(Loc("Str_FitWidth"), idx + 1, _doc.PageCount, $"{DisplayZoomPct():F0}"));
+        }
+
+        /// <summary>Scroll view: page <paramref name="index"/>'s height in the layout's DIPs (its slot height before zoom).</summary>
+        private double ContinuousPageDipHeight(int index)
+        {
+            if (_doc is null || _doc.PageCount == 0) return 0;
+            index = Math.Max(0, Math.Min(index, _doc.PageCount - 1));
+            if (index < _continuousPanel.Children.Count && _continuousPanel.Children[index] is FrameworkElement slot
+                && slot.Height > 0 && !double.IsNaN(slot.Height))
+                return slot.Height;
+            var pdfPage = _doc.Pages[index];
+            double pw = pdfPage.Width.Point, ph = pdfPage.Height.Point;
+            if (_pageRotations.TryGetValue(index, out int r) && r is 90 or 270) (pw, ph) = (ph, pw);
+            return _continuousPageW * Math.Max(0.1, ph / Math.Max(1, pw));
         }
 
         private void FitToPage()
@@ -417,9 +448,12 @@ namespace Scalpel
                 var pdfPage = _doc.Pages[ci];
                 double ratio = Math.Max(0.1, pdfPage.Height.Point / Math.Max(1.0, pdfPage.Width.Point));
                 double dipH  = _continuousPageW * ratio;
+                // Turned sideways (Rotate view), the page's width and height swap on screen.
+                double onScreenW = ViewSideways ? dipH : _continuousPageW;
+                double onScreenH = ViewSideways ? _continuousPageW : dipH;
                 _fitMode   = FitMode.Page;
                 _zoomLevel = Math.Max(ZoomMin, Math.Min(ZoomMax,
-                    Math.Min(viewW / _continuousPageW, viewH / dipH)));
+                    Math.Min(viewW / onScreenW, viewH / onScreenH)));
                 ApplyZoom();
                 SetStatus(string.Format(Loc("Str_FitPage"), ci + 1, _doc.PageCount, $"{DisplayZoomPct():F0}"));
                 return;
@@ -435,10 +469,12 @@ namespace Scalpel
                 ? dimsP2.h
                 : (PageImage.ActualHeight > 0 ? PageImage.ActualHeight : 1);
             if (dipW <= 0 || dipH2 <= 0) return;
-            double slotW2 = _viewMode == ViewMode.TwoPage ? (viewW - 12) / 2 : viewW;
+            if (ViewSideways) (dipW, dipH2) = (dipH2, dipW);   // Rotate view: the page lies on its side
+            double slotW2 = _viewMode == ViewMode.TwoPage && !ViewSideways ? (viewW - 12) / 2 : viewW;
+            double slotH2 = _viewMode == ViewMode.TwoPage && ViewSideways ? (viewH - 12) / 2 : viewH;
             _fitMode = FitMode.Page;
             _zoomLevel = Math.Max(ZoomMin, Math.Min(ZoomMax,
-                Math.Min(slotW2 / dipW, viewH / dipH2)));
+                Math.Min(slotW2 / dipW, slotH2 / dipH2)));
             ApplyZoom();
             SetStatus(string.Format(Loc("Str_FitPage"), idx + 1, _doc!.PageCount, $"{DisplayZoomPct():F0}"));
         }
@@ -450,7 +486,7 @@ namespace Scalpel
             if (_viewMode == ViewMode.Grid)
             {
                 double rdW = _annotationCanvas.Width > 0 ? _annotationCanvas.Width : 1583;
-                double vw  = PagePreviewPanel.ActualWidth;
+                double vw  = ViewportAcross();
                 if (vw > 0 && rdW > 0)
                 {
                     int curN = Math.Max(1, (int)Math.Round((vw - 24.0) / (Math.Max(0.01, _zoomLevel) * (rdW + 12.0))));

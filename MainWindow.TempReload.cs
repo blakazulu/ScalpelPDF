@@ -75,8 +75,10 @@ namespace Scalpel
         /// pages go with them), then the document is saved and reopened without clearing them.
         /// <paramref name="newToOld"/> comes from <see cref="AnnotationPageRemap"/> and must be built
         /// before the operation changes the page count.
+        /// <para>Returns what <see cref="SaveTempAndReload"/> returns: false when the in-memory
+        /// change could not be kept (the annotations are remapped either way).</para>
         /// </summary>
-        private void SaveTempAndReloadRemapped(IReadOnlyList<int> newToOld)
+        private bool SaveTempAndReloadRemapped(IReadOnlyList<int> newToOld)
         {
             var remapped = AnnotationPageRemap.Apply(_annotations, newToOld);
             _annotations.Clear();
@@ -91,8 +93,8 @@ namespace Scalpel
             RemapUndoPages(_redoStack, newToOld);
             // The render dims are the frame each page's annotation coordinates were drawn against;
             // they follow the page as well (page sizes do not change in a delete/move/insert).
-            SaveTempAndReload(keepAnnotations: true,
-                              keptDims: AnnotationPageRemap.RemapValues(_renderDims, newToOld));
+            return SaveTempAndReload(keepAnnotations: true,
+                                     keptDims: AnnotationPageRemap.RemapValues(_renderDims, newToOld));
         }
 
         /// <summary>
@@ -146,10 +148,16 @@ namespace Scalpel
         /// (an operation that does not move pages). They are the canvas frame the kept annotations'
         /// coordinates are measured against; dropping them made the save skip every page the user
         /// had not viewed again since the reload, silently losing its annotations.</param>
-        private void SaveTempAndReload(bool keepAnnotations = false,
+        /// <returns>True when the in-memory document, with the caller's change, is the new working
+        /// copy. False when nothing was reloaded (no document) or when PdfSharpCore could not write
+        /// the document and the fallback re-saved the PREVIOUS working file from disk instead: the
+        /// document is then reloaded without the change. Callers that cannot tell the user
+        /// otherwise (Straighten) check this; the others keep their old behaviour.</returns>
+        private bool SaveTempAndReload(bool keepAnnotations = false,
                                        IReadOnlyDictionary<int, (int w, int h)>? keptDims = null)
         {
-            if (_doc is null || _currentFile is null) return;
+            if (_doc is null || _currentFile is null) return false;
+            bool keptChange = true;
             // Overlay annotations are unsaved, still-editable user work. Callers that don't change
             // page identity (crop) pass keepAnnotations:true so annotations on other pages survive
             // the reload and stay selectable/movable; they are re-rendered after the doc reopens.
@@ -206,6 +214,8 @@ namespace Scalpel
                 if (!TryPdfiumSaveWithZeroRotations(_currentFile!, tempPath) &&
                     !TryImportRepairToPath(_currentFile!, tempPath, stripRotations: true))
                     throw; // re-throw original if both fallbacks fail
+                // Both fallbacks read the previous working file from disk, not the edited doc.
+                keptChange = false;
             }
             // PdfSharpCore sometimes saves a file where one object's xref offset points at the
             // xref table itself (object N offset = xref table position). When PdfSharp then tries
@@ -256,7 +266,7 @@ namespace Scalpel
                 int contGen = _sessionGeneration;
                 Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,
                     (Action)(() => { if (!IsStale(contGen)) SetupContinuousView(contIdx); }));
-                return;
+                return keptChange;
             }
 
             // Refit synchronously so the first rendered frame uses the correct zoom.
@@ -271,6 +281,7 @@ namespace Scalpel
                 PagePreviewPanel.ScrollToHorizontalOffset(0);
                 ReapplyGridOrFit();
             }));
+            return keptChange;
         }
 
     }

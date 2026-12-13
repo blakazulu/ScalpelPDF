@@ -869,6 +869,9 @@ namespace Scalpel
 
         private void RefreshPageList()
         {
+            // The pages are being reloaded: an open Straighten pick was rendered from the old ones.
+            EndStraightenPickOnReload();
+
             // Cancel any in-flight thumbnail load for the previous file.
             _thumbCts?.Cancel();
             _thumbCts = new System.Threading.CancellationTokenSource();
@@ -884,6 +887,8 @@ namespace Scalpel
 
             int    pageCount = _doc.PageCount;
             string filePath  = _currentFile;
+
+            QueueSearchAfterReload();
 
             // Snapshot rotations on the UI thread before going to background.
             var rotSnap = new Dictionary<int, int>(_pageRotations);
@@ -1025,6 +1030,7 @@ namespace Scalpel
                 ClearSelection();
                 ClearSecondaryPages();
                 RenderAllAnnotations(pageIndex);
+                RefreshGridSelectionHighlight();   // the primary tile's outline (Grid) or none
                 SetStatus(string.Format(Loc("Str_PageOf"), pageIndex + 1, _doc!.PageCount));
                 // Defer additional pages until layout has settled so ActualWidth is valid.
                 // RenderPageLinks runs AFTER RenderAdditionalPages so ClearSecondaryPages
@@ -1093,7 +1099,9 @@ namespace Scalpel
             // cannot be found.
             if (_viewMode == ViewMode.Continuous) return;
 
-            double viewportW = PagePreviewPanel.ActualWidth;
+            // The row runs along the pages host's own width: the screen's height when Read's
+            // Rotate view has turned the pages sideways.
+            double viewportW = ViewportAcross();
             if (viewportW <= 0 || _doc.PageCount <= 1)
             {
                 _pageContentPanel.Width = double.NaN;
@@ -1229,7 +1237,7 @@ namespace Scalpel
                                     && list.Any(a => HitTestAnnotation(a, hit, out _)))
                                    || _selectedAnnotation?.PageIndex == capturedPi;
                     if (onAnnot) Canvas_MouseLeftButtonDown(s, ev);
-                    else PageList.SelectedIndex = capturedPi;
+                    else PageTileClicked(capturedPi);   // Grid: Ctrl / Shift pick more pages (PageSelection.cs)
                 }
                 else Canvas_MouseLeftButtonDown(s, ev);
             };
@@ -1247,8 +1255,12 @@ namespace Scalpel
                 Background = Brushes.White,
                 VerticalAlignment = VerticalAlignment.Top,
                 Margin = new Thickness(0, 0, 12, 12),
+                Tag = pi,   // the page it shows (the grid selection outline finds its tile by it)
                 Child = pageGrid
             });
+            if (_viewMode == ViewMode.Grid && PageList.SelectedItems.Count > 0 && pi < PageList.Items.Count
+                && PageList.SelectedItems.Contains(PageList.Items[pi]))
+                SetGridOutline(pageGrid, true, GridOutlineThickness());
             RenderAllAnnotations(pi);
         }
 
@@ -1438,8 +1450,9 @@ namespace Scalpel
             // Grid fits its columns to the viewport, so it never needs a horizontal scrollbar.
             // Leaving it on Auto shows a stray (green) thumb across the bottom when the tile panel
             // overflows by the vertical scrollbar's width. Disable it for grid, Auto elsewhere.
+            // A grid turned sideways (Rotate view) runs across the screen and needs it after all.
             PagePreviewPanel.HorizontalScrollBarVisibility =
-                _viewMode == ViewMode.Grid ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
+                _viewMode == ViewMode.Grid && !ViewSideways ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
             // Single page is centered; drop the right/bottom tile-gap margin that grid/two-page
             // need for spacing (it would otherwise push the lone page a few px left of center).
             if (_pageContentPanel is not null && _pageContentPanel.Children.Count > 0

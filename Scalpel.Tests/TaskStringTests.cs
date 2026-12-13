@@ -31,7 +31,7 @@ public class TaskStringTests
         Assert.True(missing.Length == 0, "en-US.xaml is missing: " + string.Join(", ", missing));
     }
 
-    private static HashSet<string> ReadEnglishKeys()
+    internal static HashSet<string> ReadEnglishKeys()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "Strings")))

@@ -94,9 +94,8 @@ namespace Scalpel
             s.FormCheck.Clear();
             s.FormRadio.Clear();
             InvalidateFormFields(s);
-            s.SearchRects.Clear();
-            s.SearchPages.Clear();
-            s.SearchCursor = -1;
+            ForgetSearchResults(s);   // the query stays; the results are found again in the new pages
+            s.ViewRotation = 0;       // Read's Rotate view is display-only and starts over on reload
             s.OpenedProtected = false;
             // New content starts unrestricted - unless OpenFile is opening a file whose permissions
             // it already read (PendingPermissions), which must be in place before the UI is bound
@@ -154,6 +153,8 @@ namespace Scalpel
                 }
                 catch { }
             }
+            // The view rotation is per document too (0 for new content, ResetSessionContent).
+            ApplyViewRotationTransform();
 
             // Thumbnails: a session that already holds a complete set for its current working file
             // shows it at once; anything else (a fresh open, an interrupted load) is (re)loaded.
@@ -274,6 +275,15 @@ namespace Scalpel
             }));
             SetStatus(string.Format(Loc("Str_Opened"), s.DisplayName, _doc.PageCount));
 
+            // The tool in hand is window-wide and stays armed across the switch, but the incoming
+            // document keeps its own selected tool: if, in the task that owns the armed tool, it shows
+            // a panel tool (Comments, an Organize action), the canvas tool is put down instead;
+            // otherwise its toolboxes select the armed tool (ToolboxView.PutsDownCanvasToolOnSwitch).
+            // Before RestoreArmedToolOptions, so a tool put down gets no options back. SetTool's own
+            // toolbox redraw is a no-op here (DeactivateSession cleared the shown toolbox); SetTask renders.
+            if (ToolboxView.PutsDownCanvasToolOnSwitch(s.Wizards, _currentTool.ToString()))
+                SetTool(EditTool.Select);
+
             // A tool that stays armed across the switch gets its options back (DeactivateSession hid them).
             RestoreArmedToolOptions();
 
@@ -294,6 +304,13 @@ namespace Scalpel
             // Wizard step content of the outgoing tab is torn down while _s is still that tab
             // (the re-render after the switch finds nothing left to tear down).
             try { TearDownStepContent(); } catch { }
+            // Comment edits not applied yet belong to this tab only: discarded, never carried over.
+            try { DiscardCommentEditsOnLeave(); } catch { }
+            _s.OrganizeDeleteConfirm = null;   // an open "Delete pages?" card never waits for the tab's return
+            try { ClearShownToolbox(); } catch { }   // toolbox tool content likewise (RegisterToolContent)
+            // Each tab keeps its own search results (and query) across a switch; they are only shown
+            // while SearchIsFresh holds (same document object, same query), so a reloaded or
+            // replaced document searches again instead of showing stale matches.
             ForgetDatePlacement();   // a "Place today's date" prefill must not follow into the next tab
             try { ClearSelection(); ClearTextSelection(); } catch { }
             try { HideDrawSettings(); HideTextSettings(); HideSignaturePopup(); } catch { }
@@ -312,7 +329,7 @@ namespace Scalpel
                     _s.PageIndex = Math.Max(0, PageList.SelectedIndex);
                     _s.ScrollH = PagePreviewPanel.HorizontalOffset;   // snapshot BEFORE any rebuild (upstream #399)
                     _s.ScrollV = PagePreviewPanel.VerticalOffset;
-                    _s.SearchQuery = _searchBox?.Text;
+                    // (SearchQuery is written as the user types in Read's search box.)
                 }
                 _s.LastActivated = DateTime.UtcNow;
             }

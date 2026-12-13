@@ -20,6 +20,9 @@ namespace Scalpel
 
         private Line? _measureLine;
         private Point _measureStart;
+        /// <summary>The reading of the drag in progress (transient: it becomes the session's
+        /// LastMeasurement when the drag ends).</summary>
+        private string? _measureDragReading;
 
         /// <summary>Turns on the measure mode from the Tools menu.</summary>
         private void ToolsMeasure_Click(object sender, RoutedEventArgs e)
@@ -33,6 +36,7 @@ namespace Scalpel
         private void BeginMeasure(Point pos)
         {
             ClearMeasureOverlay();
+            _measureDragReading = null;
             _measureStart = pos;
             _measureLine = new Line
             {
@@ -59,15 +63,22 @@ namespace Scalpel
 
             _measureLine.X2 = end.X;
             _measureLine.Y2 = end.Y;
-            SetStatus(DescribeMeasurement(_measureStart, end, pageIdx));
+            string reading = DescribeMeasurement(_measureStart, end, pageIdx);
+            SetStatus(reading);
+            _measureDragReading = reading != Loc("Str_Measure_Hint") ? reading : null;
+            if (_measureDragReading is not null) ShowMeasureReadout(_measureDragReading);   // the Measure panel follows live
         }
 
-        /// <summary>Finishes the drag, leaving the reading on the status bar.</summary>
+        /// <summary>Finishes the drag, leaving the reading on the status bar and in the Measure tool's panel.</summary>
         private void EndMeasure(Point pos, int pageIdx)
         {
             if (_measureLine is null) return;
             UpdateMeasure(pos, pageIdx);
             _activeCanvas?.ReleaseMouseCapture();
+            // The reading is the document's last measurement (Mark up's Measure surface shows it again
+            // after a re-render or a tab switch).
+            if (_measureDragReading is not null) _lastMeasurement = _measureDragReading;
+            _measureDragReading = null;
         }
 
         /// <summary>Formats a canvas-space drag as a distance in points, inches and millimetres.</summary>

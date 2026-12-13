@@ -9,10 +9,42 @@ namespace Scalpel.Services.Wizards
         public WizardState(TaskDefinition task)
         {
             Task = task;
+            SelectedToolId = task.Tools.Any(t => t.Id == task.DefaultToolId) ? task.DefaultToolId : null;
         }
 
         public TaskDefinition Task { get; }
         public int StepIndex { get; private set; }
+
+        /// <summary>The tool in hand on a toolbox task, or null. Per session, like the step position; not cleared by <see cref="Reset"/>.</summary>
+        public string? SelectedToolId { get; private set; }
+
+        /// <summary>The selected tool's definition, or null when nothing (or an unknown id) is selected.</summary>
+        public ToolboxTool? SelectedTool => SelectedToolId is null ? null : Task.Tools.FirstOrDefault(t => t.Id == SelectedToolId);
+
+        /// <summary>
+        /// Selects a tool of this task; null deselects. Returns false, and changes nothing, for an id that is
+        /// not one of <see cref="TaskDefinition.Tools"/>.
+        /// </summary>
+        public bool SelectTool(string? id)
+        {
+            if (id is null)
+            {
+                SelectedToolId = null;
+                return true;
+            }
+            if (!Task.Tools.Any(t => t.Id == id)) return false;
+            SelectedToolId = id;
+            return true;
+        }
+
+        /// <summary>
+        /// Puts down a canvas tool (Esc, or the canvas finishing a stroke): deselects the selected tool only when
+        /// it arms the canvas. A panel tool such as Comments stays selected.
+        /// </summary>
+        public void ClearArmedTool()
+        {
+            if (SelectedTool?.ArmsCanvasTool == true) SelectedToolId = null;
+        }
 
         /// <summary>False for a task with no wizard yet (empty Steps); every navigation call is then a no-op.</summary>
         public bool HasSteps => Task.Steps.Count > 0;

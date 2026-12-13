@@ -29,6 +29,62 @@ namespace Scalpel.Services.Wizards
             Icon = t.Icon, NeedsDocument = t.NeedsDocument, Steps = steps,
         };
 
+        private static TaskDefinition WithTools(TaskDefinition t, PanelLayout layout, IReadOnlyList<ToolboxTool> tools,
+            string? defaultToolId = null) => new()
+        {
+            Id = t.Id, Group = t.Group, TitleKey = t.TitleKey, ExplainerKey = t.ExplainerKey,
+            Icon = t.Icon, NeedsDocument = t.NeedsDocument, Layout = layout, Tools = tools, DefaultToolId = defaultToolId,
+        };
+
+        // ---- Toolbox tasks (Stage 2, Task 1). Ids are binding; keys are Str_Tool_<Task>_<Id>_Title/_Hint. ----
+        // Shortcut letters are the ones MainWindow.KeyboardShortcuts.cs binds (Ctrl+F search, H/T/D/L/I/C).
+
+        private static readonly IReadOnlyList<ToolboxTool> ReadTools =
+        [
+            new ToolboxTool("search", "Str_Tool_Read_search_Title", "Str_Tool_Read_search_Hint", "Ico_Search", ShortcutText: "Ctrl+F"),
+            new ToolboxTool("outline", "Str_Tool_Read_outline_Title", "Str_Tool_Read_outline_Hint", "Ico_Outline"),
+            new ToolboxTool("layout", "Str_Tool_Read_layout_Title", "Str_Tool_Read_layout_Hint", "Ico_Grid"),
+            new ToolboxTool("rotate", "Str_Tool_Read_rotate_Title", "Str_Tool_Read_rotate_Hint", "Ico_Rotate"),
+        ];
+
+        private static readonly IReadOnlyList<ToolboxTool> MarkUpTools =
+        [
+            new ToolboxTool("highlight", "Str_Tool_MarkUp_highlight_Title", "Str_Tool_MarkUp_highlight_Hint", "Ico_Highlight",
+                ShortcutText: "H", ArmsCanvasTool: true),
+            new ToolboxTool("text", "Str_Tool_MarkUp_text_Title", "Str_Tool_MarkUp_text_Hint", "Ico_Text",
+                ShortcutText: "T", ArmsCanvasTool: true),
+            new ToolboxTool("draw", "Str_Tool_MarkUp_draw_Title", "Str_Tool_MarkUp_draw_Hint", "Ico_Draw",
+                ShortcutText: "D", ArmsCanvasTool: true),
+            new ToolboxTool("line", "Str_Tool_MarkUp_line_Title", "Str_Tool_MarkUp_line_Hint", "Ico_Line",
+                ShortcutText: "L", ArmsCanvasTool: true),
+            new ToolboxTool("image", "Str_Tool_MarkUp_image_Title", "Str_Tool_MarkUp_image_Hint", "Ico_Image",
+                ShortcutText: "I", ArmsCanvasTool: true),
+            new ToolboxTool("comments", "Str_Tool_MarkUp_comments_Title", "Str_Tool_MarkUp_comments_Hint", "Ico_Comment"),
+            new ToolboxTool("measure", "Str_Tool_MarkUp_measure_Title", "Str_Tool_MarkUp_measure_Hint", "Ico_Measure",
+                ArmsCanvasTool: true),
+            new ToolboxTool("clear", "Str_Tool_MarkUp_clear_Title", "Str_Tool_MarkUp_clear_Hint", "Ico_Clear", Danger: true),
+        ];
+
+        private const string OrgArrange = "Str_Org_Group_Arrange";
+        private const string OrgAddTake = "Str_Org_Group_AddTake";
+        private const string OrgFix = "Str_Org_Group_Fix";
+
+        private static readonly IReadOnlyList<ToolboxTool> OrganizeTools =
+        [
+            new ToolboxTool("earlier", "Str_Tool_Organize_earlier_Title", "Str_Tool_Organize_earlier_Hint", "Ico_MoveUp", GroupKey: OrgArrange),
+            new ToolboxTool("later", "Str_Tool_Organize_later_Title", "Str_Tool_Organize_later_Hint", "Ico_MoveDown", GroupKey: OrgArrange),
+            new ToolboxTool("rotateLeft", "Str_Tool_Organize_rotateLeft_Title", "Str_Tool_Organize_rotateLeft_Hint", "Ico_Rotate", GroupKey: OrgArrange),
+            new ToolboxTool("rotateRight", "Str_Tool_Organize_rotateRight_Title", "Str_Tool_Organize_rotateRight_Hint", "Ico_Rotate", GroupKey: OrgArrange),
+            new ToolboxTool("delete", "Str_Tool_Organize_delete_Title", "Str_Tool_Organize_delete_Hint", "Ico_Delete", Danger: true, GroupKey: OrgArrange),
+            new ToolboxTool("insertBlank", "Str_Tool_Organize_insertBlank_Title", "Str_Tool_Organize_insertBlank_Hint", "Ico_InsertPage", GroupKey: OrgAddTake),
+            new ToolboxTool("merge", "Str_Tool_Organize_merge_Title", "Str_Tool_Organize_merge_Hint", "Ico_Merge", GroupKey: OrgAddTake),
+            new ToolboxTool("extract", "Str_Tool_Organize_extract_Title", "Str_Tool_Organize_extract_Hint", "Ico_Extract", GroupKey: OrgAddTake),
+            new ToolboxTool("crop", "Str_Tool_Organize_crop_Title", "Str_Tool_Organize_crop_Hint", "Ico_Crop",
+                ShortcutText: "C", ArmsCanvasTool: true, GroupKey: OrgFix),
+            new ToolboxTool("straighten", "Str_Tool_Organize_straighten_Title", "Str_Tool_Organize_straighten_Hint", "Ico_Straighten", GroupKey: OrgFix),
+            new ToolboxTool("transform", "Str_Tool_Organize_transform_Title", "Str_Tool_Organize_transform_Hint", "Ico_Transform", GroupKey: OrgFix),
+        ];
+
         /// <summary>Builds a command from its handler name: "ToolsCompress_Click" gives Str_Cmd_ToolsCompress_Title / _Hint.</summary>
         private static CommandEntry Cmd(string handler, string icon, bool danger = false)
         {
@@ -166,10 +222,10 @@ namespace Scalpel.Services.Wizards
         public static IReadOnlyList<TaskDefinition> All { get; } =
         [
             Task(TaskId.Home, RailGroup.None, "Ico_Home", needsDocument: false),
-            Task(TaskId.Read, RailGroup.WorkOnDocument, "Ico_Read"),
-            Task(TaskId.MarkUp, RailGroup.WorkOnDocument, "Ico_MarkUp"),
+            WithTools(Task(TaskId.Read, RailGroup.WorkOnDocument, "Ico_Read"), PanelLayout.IconStrip, ReadTools, "search"),
+            WithTools(Task(TaskId.MarkUp, RailGroup.WorkOnDocument, "Ico_MarkUp"), PanelLayout.IconStrip, MarkUpTools),
             WithSteps(Task(TaskId.FillSign, RailGroup.WorkOnDocument, "Ico_Signature"), FillSignSteps()),
-            Task(TaskId.Organize, RailGroup.WorkOnDocument, "Ico_Organize"),
+            WithTools(Task(TaskId.Organize, RailGroup.WorkOnDocument, "Ico_Organize"), PanelLayout.ActionList, OrganizeTools),
             Task(TaskId.Protect, RailGroup.BeforeSend, "Ico_Lock"),
             WithSteps(Task(TaskId.Shrink, RailGroup.BeforeSend, "Ico_Compress"), ShrinkSteps()),
             Task(TaskId.Ocr, RailGroup.BeforeSend, "Ico_Ocr"),
@@ -275,6 +331,10 @@ namespace Scalpel.Services.Wizards
         };
 
         public static TaskDefinition Get(TaskId id) => All.First(t => t.Id == id);
+
+        /// <summary>The tool with this id on the given task, or null when that task has no such tool.</summary>
+        public static ToolboxTool? ToolFor(TaskId task, string toolId) =>
+            Get(task).Tools.FirstOrDefault(t => t.Id == toolId);
 
         public static IReadOnlyList<CommandEntry> Commands(TaskId id) =>
             CommandMap.TryGetValue(id, out var list) ? list : [];

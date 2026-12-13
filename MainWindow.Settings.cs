@@ -186,8 +186,13 @@ namespace Scalpel
         private void ViewGrid_Checked(object sender, RoutedEventArgs e)       { SetViewMode(ViewMode.Grid);       UpdateViewModeButtons(); }
         private void ViewFit_Click(object sender, RoutedEventArgs e)        => FitToWidth();
 
-        // The layout rows live in the Read task's command list (MainWindow.TaskRail.cs).
-        private void UpdateViewModeButtons() => HighlightActiveCommands();
+        // The layout rows live in the Read task's command list (MainWindow.TaskRail.cs) and its
+        // Page layout tool (MainWindow.ReadPanel.cs).
+        private void UpdateViewModeButtons()
+        {
+            HighlightActiveCommands();
+            _readLayoutRefresh?.Invoke();
+        }
 
         private const int  WM_GETMINMAXINFO   = 0x0024;
         private const int  WM_DPICHANGED      = 0x02E0;

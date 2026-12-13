@@ -22,7 +22,7 @@ Scalpel is the opposite: **everything runs on your machine.** Files are opened, 
 Scalpel is organized by what you want to get done:
 
 - **A task menu on the left:** Read and search, Mark up, Fill and sign, Organize pages, Protect and black out, Make it smaller, Text from a scan, Stamp and number, Check and export.
-- **A panel on the right** that shows only what the chosen task needs. Fill and sign and Make it smaller walk you through step by step.
+- **A panel on the right** that shows only what the chosen task needs. All four tasks that work on the open document have their own panel: Read and search and Mark up show a strip of tool buttons with the picked tool's options and results under it (search results, comments, measurements), Organize pages lists its actions for the pages you select, and Fill and sign (like Make it smaller) walks you through step by step. The panels ask and show results right there instead of opening windows, and every older command is still under "More".
 - **A Home screen** for opening files: drop a PDF, pick a quick task, or reopen a recent file from its thumbnail.
 
 The screenshots below still show the previous ribbon look and will be replaced.
@@ -41,10 +41,12 @@ The screenshots below still show the previous ribbon look and will be replaced.
 - Text boxes, freehand ink, straight lines (Shift to snap), and highlight overlays with adjustable size and opacity
 - A full **color picker with eyedropper** (RGB/hex, or sample any pixel on screen) for the Draw, Line, and Text tools
 - Insert images as resizable annotations; crop pages with drag handles. All of it is burned cleanly into the PDF on save
+- Read, edit, and delete reviewers' comments in the Mark up panel
 
 **Pages**
 - Merge multiple PDFs, split out selected pages, drag-and-drop reordering
-- Right-click sidebar: insert blank page, rotate, move, extract, or delete, on one page or a multi-page selection
+- **Organize pages** panel: select pages in the grid (click, Ctrl+click, Shift+click), then move, rotate, insert, extract, or delete them; deleting asks right in the panel. The right-click sidebar menu does the same
+- **Straighten** a photographed page right on the page: drag four corners to the paper's edges
 
 **Sign and forms**
 - Step-by-step **Fill and sign**: fill the fields, place a saved signature, add today's date, save
@@ -67,7 +69,9 @@ The screenshots below still show the previous ribbon look and will be replaced.
 - **Recent files:** reopen a recent PDF from the Home screen or the Open button's menu
 - Single-page, continuous scroll, two-page, and grid view modes (persisted across sessions), plus full-screen (F11)
 - High-quality PDFium rendering, with damaged-file recovery
-- Outline/bookmark navigation, clickable links and cross-references, full-text search with highlighting, zoom presets with scroll-wheel sync, page-jump box, keyboard shortcuts (Ctrl+?)
+- Outline/bookmark navigation, clickable links and cross-references, zoom presets with scroll-wheel sync, page-jump box, keyboard shortcuts (Ctrl+?)
+- **Search** in the Read panel (Ctrl+F from anywhere): a result list with the words around each match, click one to jump there, highlights in every view mode
+- **Rotate view** to read a sideways page without changing the file
 
 **Output**
 - Print with annotations flattened in

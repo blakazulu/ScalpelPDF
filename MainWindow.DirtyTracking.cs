@@ -69,7 +69,8 @@ namespace Scalpel
             DropZone.Visibility = Visibility.Visible;
             PopulateRecentList();
             PagePreviewPanel.Visibility = Visibility.Collapsed;
-            CloseSearchBar();
+            ClearSearchHighlights();
+            ApplyViewRotationTransform();   // the empty placeholder session shows no turned view
             HideDrawSettings();
             HideTextSettings();
             HideSignaturePopup();
@@ -83,14 +84,14 @@ namespace Scalpel
             _continuousPanel.Children.Clear();
             _continuousTops.Clear();
             _pageJumpBox.Text = "";
-            _pageTotalLabel.Text = "/ –";
+            _pageTotalLabel.Text = "/ -";
             OutlineTree.Items.Clear();
             SidebarOutlinesTab.IsEnabled = false;
             if (_sidebarShowingOutlines) SwitchSidebarToPagesTab();
             MarkDirty(false);
             RefreshTabStrip();
             RefreshTaskView();   // Home view, and the "Open a PDF first" card for a task that needs a document
-            SetStatus("Ready");
+            SetStatus(Loc("Str_Ready"));
         }
 
         private void CloseFile_Click(object sender, RoutedEventArgs e) => CloseFile();

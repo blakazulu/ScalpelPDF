@@ -138,9 +138,8 @@ namespace Scalpel.Tests
                 // --- Full-text search (English + Hebrew) ---
                 var search = new SearchService();
                 // "Scalpel" appears in every doc, so it must return hits. Other terms are
-                // informational (a doc may not contain them). Hebrew is informational because
-                // search over Scalpel-rendered Hebrew is a known limitation (subsetted-Noto
-                // ToUnicode CMap collapses) — rendering is correct, search is unreliable.
+                // informational (a doc may not contain them). Hebrew search itself is covered by
+                // SearchServiceRtlPdfTests.
                 foreach (var (lbl, term, mustHit) in new (string, string, bool)[]
                 {
                     ("Search English 'Scalpel'", "Scalpel", true),

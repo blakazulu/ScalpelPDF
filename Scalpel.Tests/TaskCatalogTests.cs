@@ -325,4 +325,90 @@ public class TaskCatalogTests
         Assert.True(all["ClearAnnotations_Click"].Danger);
         Assert.False(all["Merge_Click"].Danger);
     }
+
+    // ---- Toolbox tasks (Stage 2, Task 1) ----
+
+    private static string[] ToolIds(TaskId id) => TaskCatalog.Get(id).Tools.Select(t => t.Id).ToArray();
+
+    [Fact]
+    public void ToolboxTasks_HaveExpectedToolIdsInOrder()
+    {
+        Assert.Equal(["search", "outline", "layout", "rotate"], ToolIds(TaskId.Read));
+        Assert.Equal(
+            ["highlight", "text", "draw", "line", "image", "comments", "measure", "clear"],
+            ToolIds(TaskId.MarkUp));
+        Assert.Equal(
+            ["earlier", "later", "rotateLeft", "rotateRight", "delete", "insertBlank", "merge", "extract",
+             "crop", "straighten", "transform"],
+            ToolIds(TaskId.Organize));
+    }
+
+    [Fact]
+    public void ToolboxTasks_HaveNoSteps()
+    {
+        foreach (var id in new[] { TaskId.Read, TaskId.MarkUp, TaskId.Organize })
+            Assert.Empty(TaskCatalog.Get(id).Steps);
+    }
+
+    [Fact]
+    public void ToolIds_AreUniquePerTask()
+    {
+        foreach (var t in TaskCatalog.All)
+            Assert.Equal(t.Tools.Count, t.Tools.Select(x => x.Id).Distinct().Count());
+    }
+
+    [Fact]
+    public void ToolboxTools_FollowTheKeyConvention()
+    {
+        foreach (var t in TaskCatalog.All)
+            foreach (var tool in t.Tools)
+            {
+                Assert.Equal($"Str_Tool_{t.Id}_{tool.Id}_Title", tool.TitleKey);
+                Assert.Equal($"Str_Tool_{t.Id}_{tool.Id}_Hint", tool.HintKey);
+                Assert.StartsWith("Ico_", tool.Icon);
+            }
+    }
+
+    [Fact]
+    public void ToolShortcuts_AreTheRealOnes()
+    {
+        // Checked against MainWindow.KeyboardShortcuts.cs: H, T, D, L, I, C and Ctrl+F; no shortcut for the rest.
+        var shortcuts = TaskCatalog.All.SelectMany(t => t.Tools)
+            .Where(t => t.ShortcutText is not null)
+            .ToDictionary(t => t.Id, t => t.ShortcutText);
+        Assert.Equal(
+            new Dictionary<string, string?>
+            {
+                ["search"] = "Ctrl+F", ["highlight"] = "H", ["text"] = "T", ["draw"] = "D",
+                ["line"] = "L", ["image"] = "I", ["crop"] = "C",
+            },
+            shortcuts);
+    }
+
+    [Fact]
+    public void ToolboxTools_ArmCanvasOnlyForAnnotationAndCrop()
+    {
+        var arming = TaskCatalog.All.SelectMany(t => t.Tools).Where(t => t.ArmsCanvasTool).Select(t => t.Id).ToArray();
+        Assert.Equal(["highlight", "text", "draw", "line", "image", "measure", "crop"], arming);
+        Assert.True(TaskCatalog.ToolFor(TaskId.MarkUp, "clear")!.Danger);
+        Assert.True(TaskCatalog.ToolFor(TaskId.Organize, "delete")!.Danger);
+    }
+
+    [Fact]
+    public void EveryToolKey_ExistsInEnUs()
+    {
+        var english = TaskStringTests.ReadEnglishKeys();
+        var needed = new List<string>();
+        foreach (var t in TaskCatalog.All)
+            foreach (var tool in t.Tools)
+            {
+                needed.Add(tool.TitleKey);
+                needed.Add(tool.HintKey);
+                if (tool.GroupKey is not null) needed.Add(tool.GroupKey);
+            }
+
+        Assert.NotEmpty(needed);
+        var missing = needed.Distinct().Where(k => !english.Contains(k)).OrderBy(k => k).ToArray();
+        Assert.True(missing.Length == 0, "en-US.xaml is missing: " + string.Join(", ", missing));
+    }
 }

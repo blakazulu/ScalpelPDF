@@ -154,6 +154,48 @@ public sealed class AnnotationPageRemapTests
         Assert.Equal((1, 1), moved[2]);
     }
 
+    // Straighten replaces one page with a new picture of itself, that page's own marks burned in
+    // before the warp. The other pages are untouched and must keep their unsaved marks at the same
+    // index; the replaced page's overlays must go (they are in the picture now, no duplicates).
+    [Fact]
+    public void ReplacePage_KeepsEveryOtherPagesMarks_AndDropsTheReplacedPagesOverlays()
+    {
+        var src = Pages((0, ["a"]), (1, ["b1", "b2"]), (2, ["c"]), (3, ["d"]));
+        var map = AnnotationPageRemap.ForReplacePage(4, 1);
+        Assert.Equal([0, -1, 2, 3], map);
+
+        var result = AnnotationPageRemap.Apply(src, map);
+        Assert.Equal(3, result.Count);
+        Assert.Equal(["a"], result[0]);
+        Assert.False(result.ContainsKey(1));
+        Assert.Equal(["c"], result[2]);
+        Assert.Equal(["d"], result[3]);
+    }
+
+    [Fact]
+    public void ReplacePage_KeepsOtherPagesRenderDims_AndUndoTargets()
+    {
+        var dims = new Dictionary<int, (int w, int h)> { [0] = (1, 1), [1] = (2, 2), [2] = (3, 3) };
+        var map = AnnotationPageRemap.ForReplacePage(3, 2);
+
+        var kept = AnnotationPageRemap.RemapValues(dims, map);
+        Assert.Equal((1, 1), kept[0]);
+        Assert.Equal((2, 2), kept[1]);
+        Assert.False(kept.ContainsKey(2));   // the new picture gets a fresh frame when it renders
+
+        var oldToNew = AnnotationPageRemap.OldToNew(map);
+        Assert.Equal(0, oldToNew[0]);
+        Assert.Equal(1, oldToNew[1]);
+        Assert.False(oldToNew.ContainsKey(2));   // undo entries for the replaced page's overlays go
+    }
+
+    [Fact]
+    public void ReplacePage_OutOfRange_IsTheIdentity()
+    {
+        Assert.Equal([0, 1, 2], AnnotationPageRemap.ForReplacePage(3, 5));
+        Assert.Equal([0, 1, 2], AnnotationPageRemap.ForReplacePage(3, -1));
+    }
+
     [Fact]
     public void RemapValues_SkipsPagesWithoutAValue_AndLeavesTheInputAlone()
     {

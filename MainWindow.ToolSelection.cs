@@ -93,6 +93,14 @@ namespace Scalpel
                 HideCropConfirmBar();
 
             UpdateToolPill();
+
+            // The toolbox follows the tool in hand however it was armed (strip, shortcut, pill, More
+            // row, context menu): its tool is selected, or an armed tool is put down (Select), and a
+            // toolbox on screen is redrawn (MainWindow.Toolbox.cs).
+            SyncToolboxToTool(_s, tool, refresh: true);
+
+            // Organize pages crops on Single page and goes back to its Grid when crop is put down.
+            SyncOrganizeCropView();
         }
 
         private void SidebarToggle_Click(object sender, RoutedEventArgs e)

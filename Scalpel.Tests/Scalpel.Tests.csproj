@@ -48,6 +48,7 @@
     <Compile Include="..\Services\TrueTypeCollection.cs" Link="Services\TrueTypeCollection.cs" />
     <Compile Include="..\Services\EmbeddedFontExtractor.cs" Link="Services\EmbeddedFontExtractor.cs" />
     <Compile Include="..\Services\SearchService.cs" Link="Services\SearchService.cs" />
+    <Compile Include="..\Services\SearchSnippet.cs" Link="Services\SearchSnippet.cs" />
     <Compile Include="..\Services\BatesNumberingService.cs" Link="Services\BatesNumberingService.cs" />
     <Compile Include="..\Services\WatermarkService.cs" Link="Services\WatermarkService.cs" />
     <Compile Include="..\Services\TransformService.cs" Link="Services\TransformService.cs" />
@@ -101,6 +102,7 @@
     <Compile Include="..\Services\AnnotationRenderPolicy.cs" Link="Services\AnnotationRenderPolicy.cs" />
     <Compile Include="..\Services\PreflightService.cs" Link="Services\PreflightService.cs" />
     <Compile Include="..\Services\PdfComments.cs" Link="Services\PdfComments.cs" />
+    <Compile Include="..\Services\CommentEditSet.cs" Link="Services\CommentEditSet.cs" />
     <Compile Include="..\Services\PdfiumGate.cs" Link="Services\PdfiumGate.cs" />
     <Compile Include="..\Services\PinnedDocReader.cs" Link="Services\PinnedDocReader.cs" />
     <Compile Include="..\Services\DocnetPageRasterizer.cs" Link="Services\DocnetPageRasterizer.cs" />
@@ -114,6 +116,7 @@
     <Compile Include="..\Services\PinchZoomMath.cs" Link="Services\PinchZoomMath.cs" />
     <Compile Include="..\Services\AnnotationRotate.cs" Link="Services\AnnotationRotate.cs" />
     <Compile Include="..\Services\AnnotationPageRemap.cs" Link="Services\AnnotationPageRemap.cs" />
+    <Compile Include="..\Services\PageStateSnapshot.cs" Link="Services\PageStateSnapshot.cs" />
     <Compile Include="..\Services\UndoHistoryBudget.cs" Link="Services\UndoHistoryBudget.cs" />
     <Compile Include="..\Services\WheelPageFlipGate.cs" Link="Services\WheelPageFlipGate.cs" />
     <Compile Include="..\Services\WheelEdgeNavigation.cs" Link="Services\WheelEdgeNavigation.cs" />
@@ -122,6 +125,7 @@
     <Compile Include="..\Services\PrintColorConverter.cs" Link="Services\PrintColorConverter.cs" />
     <Compile Include="..\Services\SaveFileNamePolicy.cs" Link="Services\SaveFileNamePolicy.cs" />
     <Compile Include="..\Services\PerspectiveWarp.cs" Link="Services\PerspectiveWarp.cs" />
+    <Compile Include="..\Services\CornerPickerMath.cs" Link="Services\CornerPickerMath.cs" />
     <Compile Include="..\Services\FormOcrPolicy.cs" Link="Services\FormOcrPolicy.cs" />
     <Compile Include="..\Services\TextRunService.cs" Link="Services\TextRunService.cs" />
     <Compile Include="..\Services\TabListModel.cs" Link="Services\TabListModel.cs" />
@@ -139,6 +143,10 @@
     <Compile Include="..\Services\Wizards\TaskCatalog.cs" Link="Services\Wizards\TaskCatalog.cs" />
     <Compile Include="..\Services\RecentTimeLabel.cs" Link="Services\RecentTimeLabel.cs" />
     <Compile Include="..\Services\Wizards\WizardView.cs" Link="Services\Wizards\WizardView.cs" />
+    <Compile Include="..\Services\Wizards\ToolboxView.cs" Link="Services\Wizards\ToolboxView.cs" />
+    <Compile Include="..\Services\Wizards\TransformOptions.cs" Link="Services\Wizards\TransformOptions.cs" />
+    <Compile Include="..\Services\OrganizeAvailability.cs" Link="Services\OrganizeAvailability.cs" />
+    <Compile Include="..\Services\PageSelectionModel.cs" Link="Services\PageSelectionModel.cs" />
   </ItemGroup>
 
 </Project>

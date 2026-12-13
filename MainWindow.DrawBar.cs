@@ -227,7 +227,28 @@ namespace Scalpel
             head.SetResourceReference(TextBlock.TextProperty, titleKey);
             head.SetResourceReference(TextBlock.ForegroundProperty, "TextInk");
             stack.Children.Add(head);
+            stack.Children.Add(BuildToolOptionsContent(kind));
 
+            var card = new Border
+            {
+                CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1),
+                Padding = new Thickness(14, 12, 14, 14), Margin = new Thickness(0, 0, 0, 14),
+                Child = stack,
+            };
+            card.SetResourceReference(Border.BackgroundProperty, "StepBg");
+            card.SetResourceReference(Border.BorderBrushProperty, "StepActiveBorder");
+            AutomationProperties.SetAutomationId(card, "ToolOptionsCard");
+            return card;
+        }
+
+        /// <summary>
+        /// The options of <paramref name="kind"/> without a heading or card: the Text size box,
+        /// swatches, size and opacity. The toolbox puts this inside its own options surface, under
+        /// the selected tool's title (MainWindow.Toolbox.cs).
+        /// </summary>
+        private StackPanel BuildToolOptionsContent(EditTool kind)
+        {
+            var stack = new StackPanel();
             if (kind == EditTool.Text)
             {
                 stack.Children.Add(ToolOptionLabel("Str_ToolOpt_Size"));
@@ -251,17 +272,7 @@ namespace Scalpel
                 stack.Children.Add(ToolOptionSlider(10, 255, currentOpacity, snap: false,
                     v => $"{(int)(v / 255.0 * 100)}%", v => ApplyOpacity(kind, (byte)v)));
             }
-
-            var card = new Border
-            {
-                CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1),
-                Padding = new Thickness(14, 12, 14, 14), Margin = new Thickness(0, 0, 0, 14),
-                Child = stack,
-            };
-            card.SetResourceReference(Border.BackgroundProperty, "StepBg");
-            card.SetResourceReference(Border.BorderBrushProperty, "StepActiveBorder");
-            AutomationProperties.SetAutomationId(card, "ToolOptionsCard");
-            return card;
+            return stack;
         }
 
         /// <summary>

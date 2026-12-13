@@ -290,6 +290,9 @@ namespace Scalpel
             // Re-add form field overlays — RenderAllAnnotations clears the canvas so they must be restored.
             if (_renderDims.TryGetValue(pageIndex, out var dims))
                 RenderFormFields(pageIndex, dims.w, dims.h);
+
+            // Read's search highlights likewise, while the search tool is on screen (MainWindow.Search.cs).
+            try { DrawSearchHighlights(pageIndex, _activeCanvas); } catch { }
         }
 
         private void Undo_Click(object sender, RoutedEventArgs e)
@@ -498,19 +501,11 @@ namespace Scalpel
             }
         }
 
-        private void ClearAnnotations_Click(object sender, RoutedEventArgs e)
-        {
-            int pageIdx = PageList.SelectedIndex;
-            if (pageIdx < 0) return;
-            if (_annotations.ContainsKey(pageIdx) && _annotations[pageIdx].Count > 0)
-            {
-                _annotations[pageIdx].Clear();
-                MarkDirty();
-            }
-            ClearSelection();
-            _annotationCanvas.Children.Clear();
-            SetStatus("Cleared annotations on this page");
-        }
+        /// <summary>
+        /// Clear markup (Mark up's More row, the page context menu): shows Mark up's Clear tool,
+        /// whose in-panel confirmation removes the page's marks (ClearPageMarks, MainWindow.Comments.cs).
+        /// </summary>
+        private void ClearAnnotations_Click(object sender, RoutedEventArgs e) => ShowMarkUpTool("clear");
 
     }
 }

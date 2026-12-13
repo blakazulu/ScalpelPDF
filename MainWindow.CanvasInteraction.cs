@@ -155,6 +155,18 @@ namespace Scalpel
                 return;
             }
 
+            // Grid: a click on the first tile (the primary page canvas) off any annotation picks
+            // pages like a click on every other tile (AddSecondaryTile, PageTileClicked). A double
+            // click still edits the text under it.
+            if (_currentTool == EditTool.Select && _viewMode == ViewMode.Grid && e.ClickCount == 1
+                && ReferenceEquals(_activeCanvas, _annotationCanvas)
+                && !((_annotations.TryGetValue(pageIdx, out var gridAnnots) && gridAnnots.Any(a => HitTestAnnotation(a, pos, out _)))
+                     || _selectedAnnotation?.PageIndex == pageIdx))
+            {
+                PageTileClicked(pageIdx);
+                return;
+            }
+
             switch (_currentTool)
             {
                 case EditTool.Select:
